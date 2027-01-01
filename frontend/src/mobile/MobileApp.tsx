@@ -1,9 +1,10 @@
 /** Separate phone layout: compact header, one column of cards, bottom tab bar, full-screen detail sheets. */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { Json } from '../api'
-import { ago, fmt, hm } from '../format'
+import { hm } from '../format'
 import { useData } from '../useData'
-import { STATIC, staticFile } from '../staticApi'
+import { STATIC } from '../staticApi'
+import { RateStrip } from '../components/RateStrip'
 import { MCurrencySheet, MHome, MMarket, MOppSheet, MOpps, MStats } from './pages'
 import { useSheet } from './parts'
 import './mobile.css'
@@ -25,10 +26,10 @@ export function MobileApp({ onDesktop }: { onDesktop: () => void }) {
   const epoch: number | undefined = s?.snapshot?.epoch
   const opp = useSheet<string>()
   const cur = useSheet<string>()
-  const [meta, setMeta] = useState<Json>(null)
-  useEffect(() => {
-    if (STATIC) staticFile('meta.json').then(setMeta).catch(() => {})
-  }, [epoch])
+  // const [meta, setMeta] = useState<Json>(null)   // only used by the hidden read-only banner
+  // useEffect(() => {
+  //   if (STATIC) staticFile('meta.json').then(setMeta).catch(() => {})
+  // }, [epoch])
 
   return (
     <div className="m-app">
@@ -36,11 +37,13 @@ export function MobileApp({ onDesktop }: { onDesktop: () => void }) {
         <a className="m-brand" href="#" aria-label="Go to Home" onClick={e => { e.preventDefault(); setTab('home') }}>PoE2 <span>Arbitrage</span></a>
         <div className="m-top-status">
           <span className={`dot ${s?.snapshot?.stale ? 'bad' : 'good'}`} />
-          {s ? <>data {hm(s.snapshot?.window_start)}–{hm(s.snapshot?.snapshot_time)} · 1 div = {fmt(s.ex_per_div, 0)} ex</> : 'loading…'}
+          {s ? <>data {hm(s.snapshot?.window_start)}–{hm(s.snapshot?.snapshot_time)}</> : 'loading…'}
         </div>
+        <RateStrip h={s?.headline} size={16} className="m-rates" />
       </header>
       {status.error && <div className="m-banner bad">Can't load data: {status.error}</div>}
-      {STATIC && meta && <div className="m-banner">Read-only copy · updated {ago(new Date(meta.generated_at * 1000).toISOString())} · refreshes hourly</div>}
+      {/* Read-only banner, hidden on request (kept for easy restore):
+      {STATIC && meta && <div className="m-banner">Read-only copy · updated {ago(new Date(meta.generated_at * 1000).toISOString())} · refreshes hourly</div>} */}
 
       <main className="m-main">
         {tab === 'home' && <MHome status={s} openOpp={opp.open} openCur={cur.open} goTo={setTab} />}

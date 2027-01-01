@@ -125,3 +125,8 @@ button.m-card { cursor: pointer; } button.m-card:active { background: var(--pane
 .m-count { display: flex; align-items: center; gap: 8px; }
 .m-clear { margin-left: auto; font-size: 13px; }
 .m-clear { white-space: nowrap; flex-shrink: 0; }
+
+/* headline rates under the header status: 1 [icon] = n [icon], four pairs on one line */
+.m-app .m-rates { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 8px; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.m-app .m-rates .rate { display: inline-flex; align-items: center; gap: 2px; }
+.m-app .m-rates .rate .muted { margin: 0 1px; }

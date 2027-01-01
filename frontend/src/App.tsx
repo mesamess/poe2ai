@@ -3,8 +3,9 @@ import { api, type CurrencyMap, type Json, type TradeDraft } from './api'
 import { hm } from './format'
 import { useData } from './useData'
 import { TradeDialog } from './components/TradeDialog'
-import { STATIC, staticFile } from './staticApi'
-import { ago } from './format'
+import { RateStrip } from './components/RateStrip'
+import { STATIC } from './staticApi'
+// import { ago } from './format'   // hidden read-only banner
 import { Analytics } from './pages/Analytics'
 import { Journal } from './pages/Journal'
 import { Market } from './pages/Market'
@@ -27,8 +28,8 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
   const [draft, setDraft] = useState<TradeDraft | null>(null)
   const [journalRev, setJournalRev] = useState(0)
   const game = useData<Json>(STATIC ? null : '/api/game/status', 30000, [journalRev])
-  const [meta, setMeta] = useState<Json>(null)
-  useEffect(() => { if (STATIC) staticFile('meta.json').then(setMeta).catch(() => {}) }, [epoch])
+  // const [meta, setMeta] = useState<Json>(null)   // only used by the hidden read-only banner
+  // useEffect(() => { if (STATIC) staticFile('meta.json').then(setMeta).catch(() => {}) }, [epoch])
   const [dismissedFill, setDismissedFill] = useState(() => localStorage.getItem('dismissedFill') ?? '')
   const fillAt: string | null = game.data?.unlinked_fill_at ?? null
   const showFill = fillAt && fillAt !== dismissedFill && Date.now() - Date.parse(fillAt) < 90 * 60000
@@ -71,10 +72,12 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
       {(scanMsg || s?.scanner?.last_error || status.error) && (
         <div className="banner">{status.error ? `Backend unreachable: ${status.error}` : s?.scanner?.last_error ? `Last scan error: ${s.scanner.last_error}` : scanMsg}</div>
       )}
+      {/* Read-only banner, hidden on request (kept for easy restore):
       {STATIC && (
         <div className="banner">Read-only copy, refreshed hourly by GitHub Actions{meta ? ` (last update ${ago(new Date(meta.generated_at * 1000).toISOString())})` : ''}.
           The trade journal, route planner and live scans need the local app: see the <a href="https://github.com/mesamess/poe2ai#quick-start">README</a>.</div>
       )}
+      */}
       {showFill && (
         <div className="banner fill">
           <span>Game log: an exchange order filled at <b>{hm(fillAt)}</b>.{game.data?.open_trades ? ` You have ${game.data.open_trades} trade(s) in progress.` : ''}</span>
@@ -115,22 +118,3 @@ function Brand({ onClick }: { onClick: () => void }) {
   )
 }
 
-const RATE_PAIRS: [string, string][] = [['mirror', 'divine'], ['divine', 'chaos'], ['divine', 'exalted'], ['chaos', 'exalted']]
-const rateNum = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: x >= 100 ? 0 : x >= 10 ? 1 : 2 })
-
-/** Header strip of headline rates, "1 [Mirror] = n [Divine]" etc., from the latest snapshot's consensus values. */
-function RateStrip({ h }: { h?: Record<string, { value_ex: number; name: string; icon?: string | null }> }) {
-  if (!h) return null
-  const ico = (id: string) => h[id]?.icon ? <img src={h[id].icon!} alt={h[id].name} width={18} height={18} className="icon" /> : <b>{h[id]?.name}</b>
-  return (
-    <div className="rate-strip">
-      {RATE_PAIRS.filter(([a, b]) => h[a] && h[b]).map(([a, b]) => {
-        const r = h[a].value_ex / h[b].value_ex
-        return (
-          <span key={a + b} className="rate" title={`1 ${h[a].name} ≈ ${rateNum(r)} ${h[b].name} (hourly consensus value, not a guaranteed exchange rate)`}>
-            1{ico(a)}<span className="muted">=</span>{rateNum(r)}{ico(b)}
-          </span>)
-      })}
-    </div>
-  )
-}
