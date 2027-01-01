@@ -59,6 +59,7 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
   const [err, setErr] = useState<string | null>(null)
   const [pasteNote, setPasteNote] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [editSteps, setEditSteps] = useState(false)          // unlock currencies / add or remove steps of a saved trade
   const [check, setCheck] = useState<Json>(null)                 // repeat: latest-snapshot re-pricing of the route
   const oppKey = t?.opportunity_key ?? draft.oppKey ?? draft.opp?.key ?? (draft.repeat ? draft.repeat.route.join('>') : undefined)
 
@@ -131,8 +132,13 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
   const planIn = steps[0]?.plan_give ?? opp?.invested_units, planOut = steps[steps.length - 1]?.plan_get ?? opp?.expected_return_units
 
   type Status = 'draft' | 'open' | 'closed'
+  // with the steps unlocked the route is whatever the steps now say; a changed route no longer matches its opportunity
+  const stepRoute = steps.length ? [...steps.map(s => s.give_currency), steps[steps.length - 1].get_currency] : null
+  const planned = opp?.route ?? t?.route ?? null
+  const routeNow = editSteps ? stepRoute : planned
+  const routeChanged = editSteps && JSON.stringify(stepRoute) !== JSON.stringify(planned)
   const body = (status: Status) => ({
-    status, opportunity_key: oppKey ?? null, route: opp?.route ?? t?.route ?? null, notes: notes || null,
+    status, opportunity_key: routeChanged ? null : oppKey ?? null, route: routeNow, notes: notes || null,
     description: t?.description ?? null,
     started_at: fromLocalInput(started), finished_at: status === 'closed' ? (fromLocalInput(finished) ?? Date.now() / 1000) : null,
     legs: steps.map(s => ({ give_currency: s.give_currency, get_currency: s.get_currency,
@@ -218,14 +224,17 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
     } catch (e) { done.current = false; setErr((e as Error).message) } finally { setSaving(false) }
   }
 
-  const route = opp?.route ?? t?.route
-  const freeForm = !route
+  const route = editSteps ? stepRoute : opp?.route ?? t?.route
+  const freeForm = !(opp?.route ?? t?.route) || editSteps
+  const editing = !!t && t.status === 'open' && draft.edit
   const sug = game?.suggestion
   return (
     <div className="modal-back" onClick={close}>
       <div className="modal" onClick={e => e.stopPropagation()}>
-        <header className="drawer-h"><h2>{t ? (t.status === 'open' ? 'Finish trade' : t.status === 'draft' ? 'Continue draft' : 'Edit trade') : 'Log a trade'}</h2><button onClick={close}>✕</button></header>
-        {route && <div className="pad-b"><RouteView cur={cur} route={route} /></div>}
+        <header className="drawer-h"><h2>{t ? (t.status === 'open' ? (editing ? 'Edit trade in progress' : 'Finish trade') : t.status === 'draft' ? 'Continue draft' : 'Edit trade') : 'Log a trade'}</h2><button onClick={close}>✕</button></header>
+        {route && <div className="pad-b row gap"><RouteView cur={cur} route={route.filter(Boolean)} />
+          {t && !editSteps && <button className="link" onClick={() => setEditSteps(true)}
+            title="Change currencies, or add / remove steps (e.g. you went a different way than planned)">change steps</button>}</div>}
         {draft.repeat && !t && <RepeatCheck check={check} cur={cur} />}
         <p className="muted small">Type what you actually gave and received at each step. Grey numbers are the tool's plan
           {planIn ? ` (${fmt(planIn, 0)} ${name(cur, start)} in → ${fmt(planOut, 1)} out)` : ''}; they are hints, not values.
@@ -284,7 +293,7 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
             {draftState === 'saving' ? 'saving draft…' : draftState === 'saved' ? 'draft saved' : draftState === 'error' ? 'draft not saved (server unreachable)' : hasContent ? '' : 'autosaves as a draft once you type'}</span>}
           {draftable && draftId.current != null && <button className="link" onClick={discard}>discard draft</button>}
           <button onClick={() => save('open')} disabled={saving || !num(steps[0]?.give_qty ?? '')}
-            title="Save what you've done so far and finish it later (e.g. an order that hasn't filled yet)">Save as in progress</button>
+            title="Save what you've done so far and finish it later (e.g. an order that hasn't filled yet)">{editing ? 'Save changes' : 'Save as in progress'}</button>
           <button className="primary" onClick={() => save('closed')} disabled={saving || !allDone}>Save finished trade</button>
         </div>
       </div>

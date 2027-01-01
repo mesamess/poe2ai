@@ -53,7 +53,7 @@ export const api = STATIC ? {
 
 /** What the "log a trade" dialog starts from: an opportunity, an existing journal trade, or nothing. */
 /** repeat: start a new trade on a route you traded before, re-priced on the latest snapshot (listed or not) */
-export type TradeDraft = { opp?: Opportunity; oppKey?: string; trade?: Json; cur?: CurrencyMap; repeat?: { route: string[]; units?: number; last?: { give: number | null; get: number | null }[] } }
+export type TradeDraft = { edit?: boolean; opp?: Opportunity; oppKey?: string; trade?: Json; cur?: CurrencyMap; repeat?: { route: string[]; units?: number; last?: { give: number | null; get: number | null }[] } }
 
 /** A past trade as a "repeat this route" draft: its route (from the steps) and starting size, or null if it isn't a round trip. */
 export function repeatOf(t: Json | null | undefined): TradeDraft['repeat'] | null {

@@ -73,6 +73,8 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                     : t.duration_minutes ? minutes(t.duration_minutes) : ''}</td>
                   <td onClick={e => e.stopPropagation()} className="nowrap">
                     <button className="link" onClick={() => logTrade({ trade: t, cur })}>{t.status === 'open' ? 'finish' : t.status === 'draft' ? 'continue' : 'edit'}</button>{' · '}
+                    {t.status === 'open' && <><button className="link" title="Change quantities, steps, times or notes and keep it in progress"
+                      onClick={() => logTrade({ trade: t, cur, edit: true })}>edit</button>{' · '}</>}
                     {t.status !== 'draft' && repeatOf(t) && <><button className="link" title="New trade on this route, re-priced on the latest hour"
                       onClick={() => logTrade({ repeat: repeatOf(t)!, cur })}>repeat</button>{' · '}</>}
                     <button className="link" onClick={async () => { if (confirm(t.status === 'draft' ? 'Discard this draft?' : 'Delete this trade from the journal?')) { await api.del(`/api/trades/${t.id}`); trades.reload() } }}>delete</button>
