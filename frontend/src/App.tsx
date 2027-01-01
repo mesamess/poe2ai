@@ -100,7 +100,7 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
       {opp && <OpportunityDetail oppKey={opp} onClose={() => setOpp(null)} logTrade={d => { setOpp(null); setDraft(d) }} />}
       {draft && <TradeDialog draft={draft} currencies={currencies} onClose={() => setDraft(null)} onSaved={() => setJournalRev(r => r + 1)} />}
       {onMobile && <div className="mobile-switch"><button className="link" onClick={onMobile}>Switch to mobile view</button></div>}
-      <footer className="muted small">Indicative estimates from public Currency Exchange digests (poe2scout · poe.ninja · poe2db). Not financial advice; fills are never guaranteed.</footer>
+      <footer className="muted small">Indicative estimates from public Currency Exchange digests (poe2scout · poe.ninja · poe2db). Not financial advice; fills are never guaranteed.{STATIC && ' Visits are counted anonymously (GoatCounter: no cookies, no personal data).'}</footer>
     </div>
   )
 }

@@ -15,7 +15,8 @@ need, what will it likely return, and how sure are we?*
 (Overview, Opportunities, Market, Analytics, Journal). Its journal keeps your trades **in your browser only**
 (localStorage: nothing is uploaded, no sync between devices; use *Export backup* / *Import backup*), priced from the hourly
 `data/journal-market.json`. It can re-price a repeated route only while that route is listed. The route planner,
-game-log watcher and on-demand scans only exist in the local app.
+game-log watcher and on-demand scans only exist in the local app. The hosted page counts visits anonymously with
+[GoatCounter](https://www.goatcounter.com/) (no cookies, no personal data); the local app sends nothing.
 
 ## Quick start
 
