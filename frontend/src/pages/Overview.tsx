@@ -1,5 +1,5 @@
 import type { Json, Opportunity } from '../api'
-import { ago, compact, fmt, hm, minutes, pct, signedPct } from '../format'
+import { ago, compact, fmt, hm, minutes, pct, signedPct, GOLD_HELP, goldText } from '../format'
 import { useData } from '../useData'
 import { Card, ErrorBox, Kpi, Loading, RouteView, StatusBadge, TierBadge, confTone } from '../components/ui'
 
@@ -34,7 +34,7 @@ export function Overview({ status, openOpp }: { status: Json; openOpp: (key: str
             <Kpi label="Invest" value={`${fmt(best.invested_units, 0)} ${cur[best.start]?.name ?? best.start}`} sub={`≈ ${fmt(best.invested_div, 1)} div`} />
             <Kpi label="Est. net profit" value={`${fmt(best.net_profit_div, 2)} div`} sub={`${pct(best.net_roi)} ROI · gross ${fmt(best.gross_profit_div, 2)}`} tone="good" />
             <Kpi label="Confidence" value={fmt(best.confidence, 0)} tone={confTone(best.confidence)} sub={`liquidity ${fmt(best.liquidity_score, 0)}`} />
-            <Kpi label="Trades / time" value={`${best.n_steps} / ${minutes(best.minutes)}`} sub={`seen in ${best.epochs_seen} snapshot(s)`} />
+            <Kpi label="Trades / time" value={`${best.n_steps} / ${minutes(best.minutes)}`} sub={<span title={GOLD_HELP}>{goldText(best.gold, best.gold_unknown_legs)} · seen {best.epochs_seen}h</span>} />
           </div>
         </Card>
       )}

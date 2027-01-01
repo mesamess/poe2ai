@@ -28,6 +28,7 @@ class Edge:
     residual: float = 0.0            # ln(vwap) − ln(consensus rate); >0 = this pair pays more than consensus
     half_spread: float = 0.0
     spread_basis: list[str] = field(default_factory=list)
+    gold_fee: float | None = None    # Currency Exchange gold fee per unit of `to` received (None = unknown)
 
     @property
     def min_units(self) -> float:

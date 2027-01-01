@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, type CurrencyMap, type Json } from '../api'
-import { compact, fmt, fmtSig, minutes, name, pct, signedPct } from '../format'
+import { GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct, signedPct } from '../format'
 import { Card, CurName, ErrorBox, RouteView } from '../components/ui'
 
 export function RoutePlanner({ currencies }: { currencies: CurrencyMap }) {
@@ -31,7 +31,7 @@ export function RoutePlanner({ currencies }: { currencies: CurrencyMap }) {
         {res && (res.routes.length === 0 ? <p className="muted">No route found with sufficient liquidity.</p> : (
           <table className="grid">
             <thead><tr><th>Path</th><th className="r">You receive</th><th className="r">vs direct</th><th className="r">Value kept</th>
-              <th className="r">Weakest leg vol/h</th><th className="r">Time</th><th>Flags</th></tr></thead>
+              <th className="r">Weakest leg vol/h</th><th className="r">Time</th><th className="r" title={GOLD_HELP}>Gold fee</th><th>Flags</th></tr></thead>
             <tbody>{res.routes.map((r: Json, i: number) => (
               <tr key={i} className={r.credible ? '' : 'suspect'} title={r.credible ? '' : 'Treat with suspicion: implausible gain or far-off-consensus leg'}>
                 <td><RouteView cur={cur} route={r.path} /></td>
@@ -40,6 +40,7 @@ export function RoutePlanner({ currencies }: { currencies: CurrencyMap }) {
                 <td className="r" title="value out / value in at consensus">{pct(r.efficiency)}</td>
                 <td className="r">{compact(r.min_leg_value_ex)} ex</td>
                 <td className="r">{minutes(r.minutes)}</td>
+                <td className="r muted">{r.gold != null ? goldText(r.gold, r.gold_unknown_legs) : '—'}</td>
                 <td>{(r.flags ?? []).map((f: string) => <span key={f} className="flag">{f}</span>)}</td>
               </tr>))}
             </tbody>

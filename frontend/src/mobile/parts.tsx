@@ -1,7 +1,7 @@
 /** Small building blocks shared by the mobile pages. */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { CurrencyMap, Opportunity } from '../api'
-import { fmt, minutes, name, pct } from '../format'
+import { fmt, goldText, minutes, name, pct } from '../format'
 import { TIER_LABEL } from '../format'
 import { Icon, confTone } from '../components/ui'
 
@@ -45,7 +45,7 @@ export function OppCard({ o, cur, onOpen }: { o: Opportunity; cur: CurrencyMap; 
       </div>
       <div className="m-meta">
         <span>{fmt(o.invested_units, 0)} {name(cur, o.start)} in</span><span>·</span>
-        <span>{minutes(o.minutes)}</span><span>·</span><span>{o.n_steps} trades</span>
+        <span>{minutes(o.minutes)}</span><span>·</span><span>{goldText(o.gold, o.gold_unknown_legs)}</span>
         <Tier tier={o.tier} />
         {o.status !== 'profitable' && <span className={`badge status-${o.status}`}>{o.status}</span>}
         {o.execution_style === 'flip' && <span className="badge style-flip">flip</span>}

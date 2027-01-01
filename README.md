@@ -58,7 +58,7 @@ Environment variables override the file: `ARB_SCANNER__INTERVAL_SECONDS=300`.
   structural quote-currency premiums, unusual moves, limitations.
 * **Opportunities**: sortable and filterable table (route, start/end, investment, expected return, gross/net profit, ROI,
   theoretical edge, liquidity, confidence, persistence, steps, tier, status). Click a row for the full route: per-leg
-  quantities, VWAP vs effective rates, spread, impact, change kept, time, profit waterfall, profit-vs-size curve,
+  quantities, VWAP vs effective rates, spread, impact, change kept, time, gold fee, profit waterfall, profit-vs-size curve,
   confidence breakdown, flags, variants and history.
 * **Market**: every currency with consensus value (Divine/Exalted), 1h/24h/7d change, volume, pair count, cross-pair
   dispersion, poe.ninja / poe2db values and discrepancy, plus a watchlist star. Click for price history with moving averages,
@@ -68,6 +68,12 @@ Environment variables override the file: `ARB_SCANNER__INTERVAL_SECONDS=300`.
 * **Route planner**: best path from A to B for a given amount vs the direct pair (credible routes first).
 * **Journal**: log real trades step by step (the **+** on any opportunity pre-fills the route; quantity boxes accept pasted in-game item text), keep trades *in progress* and finish them later, realized P&L incl. leftovers, your cost per step vs the model's assumption (with a suggested `base_half_spread` after 8+ steps), game-log activity feed, watchlist, alerts.
 * **Game log watcher**: tails PoE2's `logs/Client.txt` (auto-detected) for Currency Exchange activity; fills in trade times and shows a "log it?" banner after an order fills. The log has no quantities, so those are typed. Chat lines are never stored. See [docs/TRADE_LOGGING.md](docs/TRADE_LOGGING.md).
+
+## Gold fees
+
+The Currency Exchange charges **gold** for each item you receive (e.g. 800 per Divine Orb, 360 per Greater Exalted Orb), paid when the order is placed and lost if you cancel it. The fee list comes from [poe2db's Currency Exchange page](https://poe2db.tw/us/Currency_Exchange) (refreshed daily; the last good copy is kept if it's unavailable), and every opportunity, step and planner route shows its total gold fee plus "gold per div of profit". Routes can be filtered by a gold ceiling.
+
+Gold is not a tradable currency, so by default the fee is **reported, not subtracted** from profit. To make it count, set `model.gold_value_ex_per_1000` to what 1000 gold is worth to you in Exalted; it is then subtracted in every simulation (and so affects ranking and optimal size). Community sources disagree on whether the fee scales with quantity; the default `gold_fee_basis: per_unit_received` matches poe2db and most guides, `per_order` is the alternative. Check the fee shown above *Place Order* in game against what the dashboard says.
 
 ## How opportunities are classified
 

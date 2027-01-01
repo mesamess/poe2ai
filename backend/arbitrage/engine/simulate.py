@@ -29,6 +29,7 @@ class LegResult:
     minutes: float
     change: float            # units of `frm` not spent (kept)
     spread_basis: list[str] = field(default_factory=list)
+    gold: float | None = None  # Currency Exchange gold fee for this leg (None = fee unknown)
 
 
 @dataclass
@@ -43,6 +44,9 @@ class SimResult:
     minutes: float
     legs: list[LegResult]
     completed: bool
+    gold: float = 0.0            # total gold fee of the legs whose fee is known
+    gold_unknown_legs: int = 0
+    gold_cost_ex: float = 0.0    # gold priced in Exalted (only when model.gold_value_ex_per_1000 > 0)
 
     @property
     def gross_profit_ex(self) -> float:
@@ -65,6 +69,15 @@ class SimResult:
         d.update(net_profit_ex=self.net_profit_ex, gross_profit_ex=self.gross_profit_ex,
                  net_roi=self.net_roi, gross_roi=self.gross_roi)
         return d
+
+
+def leg_gold(e: Edge, q_out: float, cfg: ModelConfig) -> float | None:
+    """Gold fee of one exchange: charged on the item received, per unit (default) or once per order."""
+    if e.gold_fee is None:
+        return None
+    if q_out <= 0:
+        return 0.0
+    return e.gold_fee * q_out if cfg.gold_fee_basis == "per_unit_received" else e.gold_fee
 
 
 def simulate(edges: list[Edge], start_units: float, values: dict[str, float], cfg: ModelConfig) -> SimResult:
@@ -90,17 +103,20 @@ def simulate(edges: list[Edge], start_units: float, values: dict[str, float], cf
         legs.append(LegResult(
             frm=e.frm, to=e.to, q_in=q, q_spent=spent, q_out=out, vwap=e.vwap, r_eff=r,
             half_spread=e.half_spread, impact=imp, trade_value_ex=trade_val, pair_value_ex=e.value_ex,
-            minutes=mins, change=change, spread_basis=list(e.spread_basis),
+            minutes=mins, change=change, spread_basis=list(e.spread_basis), gold=leg_gold(e, out, cfg),
         ))
         q = float(out)
         if q <= 0:
             completed = False
             break
     final = q if completed else 0.0
+    gold = sum(leg.gold or 0.0 for leg in legs)
+    gold_cost_ex = gold / 1000.0 * cfg.gold_value_ex_per_1000 if cfg.gold_value_ex_per_1000 > 0 else 0.0
     return SimResult(
         start=start, start_units=start_units, final_units=final, invested_ex=invested,
-        gross_return_ex=gross_q * v_start, net_return_ex=final * v_start + change_value,
+        gross_return_ex=gross_q * v_start, net_return_ex=final * v_start + change_value - gold_cost_ex,
         change_value_ex=change_value, minutes=minutes, legs=legs, completed=completed,
+        gold=gold, gold_unknown_legs=sum(1 for leg in legs if leg.gold is None), gold_cost_ex=gold_cost_ex,
     )
 
 

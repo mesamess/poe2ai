@@ -96,3 +96,12 @@ code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
 .trade-steps .curname span { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .trade-steps th, .trade-steps td { padding-left: 5px; padding-right: 5px; }
 .mobile-switch { text-align: center; padding: 14px 0 0; font-size: 15px; }
+/* quantity + currency kept on one line, aligned on the icon; long names truncate instead of wrapping under the number */
+.qc { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; max-width: 100%; }
+.qc b { min-width: 0; }
+.qc .curname { min-width: 0; }
+.qc .curname span { overflow: hidden; text-overflow: ellipsis; }
+td.num { white-space: nowrap; }
+/* opportunity drawer: six KPIs as one row when there's room, otherwise a tidy 3×2 grid */
+.drawer .kpis { grid-template-columns: repeat(3, 1fr); }
+@media (min-width: 1150px) { .drawer .kpis { grid-template-columns: repeat(6, 1fr); } }

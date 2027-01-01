@@ -171,6 +171,13 @@ trade_legs = Table(
     Column("expected_get_qty", Float),                     # what the opportunity plan said, if any
 )
 
+gold_fees = Table(
+    "gold_fees", metadata,
+    Column("currency_id", String(128), primary_key=True),
+    Column("gold", Float, nullable=False),          # Currency Exchange gold fee per unit received
+    Column("updated_at", Float, nullable=False),
+)
+
 game_events = Table(
     "game_events", metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),

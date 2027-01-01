@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field
@@ -40,6 +40,7 @@ class SourcesConfig(BaseModel):
             "scout_leagues": 3600,
             "scout_history": 1800,
             "ninja_overview": 600,
+            "poe2db_gold_fees": 86400,
             "ninja_details": 1800,
             "ninja_leagues": 3600,
             "poe2db_page": 3600,
@@ -68,7 +69,10 @@ class ModelConfig(BaseModel):
     stock_share_cap: float = 0.25           # max share of the largest observed stock on the book
     fill_participation: float = 0.10        # share of flow captured when waiting for fills (time estimate)
     ui_minutes_per_leg: float = 1.5         # manual handling time per exchange
-    gold_fee_per_trade: float = 0.0         # informational estimate of CX gold fee (not currency)
+    # Currency Exchange gold fee (from poe2db's Currency Exchange list). Gold is not a tradable currency, so by
+    # default the fee is reported, not subtracted. Set gold_value_ex_per_1000 > 0 to price gold and subtract it.
+    gold_fee_basis: Literal["per_unit_received", "per_order"] = "per_unit_received"
+    gold_value_ex_per_1000: float = 0.0
 
 
 class DetectionConfig(BaseModel):

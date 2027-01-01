@@ -1,7 +1,7 @@
 /** Mobile pages: Home, Trades (opportunities), Market, Stats and the two detail sheets. */
 import { useMemo, useState } from 'react'
 import type { CurrencyMap, Json, Leg, Opportunity } from '../api'
-import { FLAG_HELP, compact, fmt, fmtSig, minutes, name, pct, signedPct } from '../format'
+import { FLAG_HELP, GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct, signedPct } from '../format'
 import { useData } from '../useData'
 import { Plot } from '../components/Plot'
 import { Bar, ErrorBox, Icon, Loading, confTone } from '../components/ui'
@@ -30,6 +30,7 @@ export function MHome({ status, openOpp, openCur, goTo }: {
             <Stat label="Confidence" value={fmt(best.confidence, 0)} tone={confTone(best.confidence)} sub={`seen ${best.epochs_seen}h in a row`} />
             <Stat label="Time" value={minutes(best.minutes)} sub={`${best.n_steps} trades`} />
           </div>
+          <div className="m-gold"><span>Gold fee</span><b>{goldText(best.gold, best.gold_unknown_legs)}</b></div>
           <div className="m-meta"><Tier tier={best.tier} /><span className={`badge status-${best.status}`}>{best.status}</span>
             <span className={`badge style-${best.execution_style}`}>{best.execution_style === 'flip' ? 'flip: post orders' : 'take orders'}</span>
             <span className="m-more">Steps ›</span></div>
@@ -79,6 +80,7 @@ export function MOpps({ epoch, openOpp }: { epoch?: number; openOpp: (k: string)
   const [tier, setTier] = useState<'' | 'high_confidence' | 'theo'>('')
   const [sort, setSort] = useState<SortKey>('best')
   const [minRoi, setMinRoi] = useState('')
+  const [maxGold, setMaxGold] = useState('')
   const [shown, setShown] = useState(25)
   const q = new URLSearchParams({ primary_only: 'true' })
   if (start) q.set('start', start)
@@ -88,10 +90,11 @@ export function MOpps({ epoch, openOpp }: { epoch?: number; openOpp: (k: string)
   const { data, error, loading } = useData<Json>(`/api/opportunities?${q}`, 60000, [epoch])
   const cur: CurrencyMap = data?.currencies ?? {}
   const rows: Opportunity[] = useMemo(() => {
-    const items: Opportunity[] = data?.items ?? []
+    const all: Opportunity[] = data?.items ?? []
+    const items = maxGold ? all.filter(o => (o.gold ?? 0) <= Number(maxGold)) : all
     const f = SORTS[sort]
     return f ? [...items].sort((a, b) => f(b) - f(a)) : items
-  }, [data, sort])
+  }, [data, sort, maxGold])
   return (
     <>
       <div className="m-filters">
@@ -105,6 +108,10 @@ export function MOpps({ epoch, openOpp }: { epoch?: number; openOpp: (k: string)
           </select>
           <select value={minRoi} onChange={e => setMinRoi(e.target.value)}>
             <option value="">Any ROI</option><option value="5">ROI ≥ 5%</option><option value="10">ROI ≥ 10%</option><option value="20">ROI ≥ 20%</option>
+          </select>
+          <select value={maxGold} onChange={e => setMaxGold(e.target.value)} title={GOLD_HELP}>
+            <option value="">Any gold</option><option value="250000">≤ 250k gold</option><option value="500000">≤ 500k gold</option>
+            <option value="1000000">≤ 1M gold</option><option value="2500000">≤ 2.5M gold</option>
           </select>
         </div>
       </div>
@@ -130,7 +137,8 @@ function StepCard({ l, i, cur }: { l: Leg; i: number; cur: CurrencyMap }) {
         <div className="m-step-line"><span className="muted">Give</span><b>{fmt(l.q_spent, 0)}</b><span className="m-step-cur"><Icon cur={cur} id={l.frm} size={20} />{name(cur, l.frm)}</span></div>
         <div className="m-step-line"><span className="muted">Get</span><b>{fmt(l.q_out, 0)}</b><span className="m-step-cur"><Icon cur={cur} id={l.to} size={20} />{name(cur, l.to)}</span></div>
         <div className="m-step-meta">rate {fmtSig(l.r_eff, 5)} (market {fmtSig(l.vwap, 5)}) · spread {pct(l.half_spread, 1)} · impact {pct(l.impact, 1)} · ~{minutes(l.minutes)}
-          {l.change > 0 && <> · keep {fmt(l.change, 0)} {name(cur, l.frm)}</>}</div>
+          {l.change > 0 && <> · keep {fmt(l.change, 0)} {name(cur, l.frm)}</>}
+          {' · '}{l.gold == null ? 'gold fee unknown' : goldText(l.gold)}</div>
       </div>
     </div>
   )
@@ -157,6 +165,8 @@ export function MOppSheet({ oppKey, onClose }: { oppKey: string; onClose: () => 
               <Stat label="Net profit" value={`${fmt(o.net_profit_div, 2)} div`} sub={`${pct(o.net_roi, 1)} ROI`} tone={o.net_profit_div > 0 ? 'good' : 'bad'} />
               <Stat label="Confidence" value={fmt(o.confidence, 0)} tone={confTone(o.confidence)} sub={`${minutes(o.minutes)} · ${o.n_steps} trades`} />
             </div>
+            <div className="m-gold" title={GOLD_HELP}><span>Gold fee</span><b>{goldText(o.gold, o.gold_unknown_legs)}</b>
+              {o.gold_per_div_profit ? <small>{compact(o.gold_per_div_profit)} per div profit</small> : null}</div>
           </div>
 
           <Section title="Steps (at the best size)">
@@ -178,7 +188,9 @@ export function MOppSheet({ oppKey, onClose }: { oppKey: string; onClose: () => 
               <div className="total"><span>Net profit</span><b>{fmt(o.net_profit_div, 2)} div</b></div>
               <div><span>At {fmt(o.target_units, 0)} {startName}</span><b>{fmt(o.target_net_profit_div, 2)} div · {pct(o.target_net_roi, 1)}</b></div>
               <div><span>Profitable up to</span><b>{fmt(o.max_profitable_units, 0)} {startName}</b></div>
+              <div><span>Gold fees{o.gold_cost_ex ? ' (subtracted)' : ' (not subtracted)'}</span><b>{goldText(o.gold, o.gold_unknown_legs)}</b></div>
             </div>
+            <p className="m-note">{GOLD_HELP}</p>
           </Section>
 
           {(o.curve?.length ?? 0) > 1 && (

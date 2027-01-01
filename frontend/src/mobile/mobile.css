@@ -44,7 +44,7 @@ button.m-card { cursor: pointer; } button.m-card:active { background: var(--pane
 .m-note { color: var(--muted); font-size: 12.5px; margin: 6px 2px 12px; }
 
 .m-filters { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 5; background: var(--bg); padding: 6px 0 8px; margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
-.m-filter-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.m-filter-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
 .m-filter-row select, .m-search { width: 100%; font-size: 14px; padding: 9px 8px; border-radius: 10px; background: var(--panel); }
 .m-search { font-size: 16px; margin-bottom: 8px; }     /* 16px stops iOS from zooming into the field */
 .m-seg { display: flex; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; }
@@ -111,3 +111,10 @@ button.m-card { cursor: pointer; } button.m-card:active { background: var(--pane
 .m-step-cur { display: flex; align-items: flex-start; gap: 5px; min-width: 0; }
 .m-step-cur .icon { margin: 0; flex-shrink: 0; }
 .m-filter-row select { padding-right: 4px; text-overflow: ellipsis; }
+
+.m-gold { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); }
+.m-gold span { color: var(--muted); font-size: 13px; }
+.m-gold b { font-size: 16px; color: var(--accent); }
+.m-gold small { margin-left: auto; color: var(--muted); font-size: 12px; }
+.m-gold span, .m-gold b { white-space: nowrap; }
+.m-gold small { text-align: right; }

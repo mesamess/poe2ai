@@ -353,6 +353,19 @@ class Repository:
             conn.execute(update(db.game_events).where(db.game_events.c.trade_id == trade_id).values(trade_id=None))
             conn.execute(delete(db.trades).where(db.trades.c.id == trade_id))
 
+    # ------------------------------------------------------------ gold fees
+    def upsert_gold_fees(self, fees: dict[str, float]) -> None:
+        if not fees:
+            return
+        now = time.time()
+        with self.engine.begin() as conn:
+            conn.execute(delete(db.gold_fees).where(db.gold_fees.c.currency_id.in_(list(fees))))
+            conn.execute(insert(db.gold_fees), [{"currency_id": c, "gold": g, "updated_at": now} for c, g in fees.items()])
+
+    def gold_fees(self) -> dict[str, float]:
+        with self.engine.connect() as conn:
+            return {r.currency_id: r.gold for r in conn.execute(select(db.gold_fees))}
+
     # ------------------------------------------------------------ game log
     def insert_game_events(self, events: Iterable[Any]) -> int:
         """Store events, ignoring ones already stored (same time and text). Returns how many were new."""

@@ -48,6 +48,7 @@ class MarketState:
     sources: dict[str, dict[str, Any]]
     updated_at: float = field(default_factory=time.time)
     n_cycles: int = 0
+    gold_fees: dict[str, float] = field(default_factory=dict)   # currency id -> CX gold fee per unit received
 
     @property
     def snapshot_age_min(self) -> float:
@@ -128,8 +129,9 @@ class Scanner:
             valuations += ext_vals
             cross = compare(valuations, now=time.time())
 
+            gold_fees = await self._gold_fees(currencies, sources)
             medians = self.repo.pair_rate_medians(league, 24, before_epoch=snap.epoch)
-            graph = build_graph(snap, consensus, model, det)
+            graph = build_graph(snap, consensus, model, det, gold_fees=gold_fees)
             stability = {}
             for (a, b), med in medians.items():
                 e = graph.edge(a, b)
@@ -201,6 +203,25 @@ class Scanner:
         for need in ("divine", "exalted"):
             if need not in snap.currencies:
                 raise SourceError(f"Snapshot missing core currency {need}")
+
+    async def _gold_fees(self, currencies: dict[str, Currency], sources: dict[str, dict[str, Any]]) -> dict[str, float]:
+        """CX gold fee per currency id, from poe2db's Currency Exchange list (cached a day); last stored copy on failure."""
+        stored = self.repo.gold_fees()
+        if not self.cfg.sources.enable_poe2db:
+            return stored
+        try:
+            by_name, fetched = await self.poe2db.gold_fees()
+            ids = {c.name.lower(): cid for cid, c in currencies.items()}
+            fees = {ids[n.lower()]: g for n, g in by_name.items() if n.lower() in ids}
+            if len(fees) < 20 or "divine" not in fees:
+                raise SourceError(f"gold fee list looks wrong ({len(fees)} matched)")
+            self.repo.upsert_gold_fees(fees)
+            sources["gold_fees"] = {"ok": True, "items": len(fees), "fetched_at": fetched}
+            return {**stored, **fees}
+        except Exception as exc:
+            log.warning("gold fees unavailable, using stored copy (%d): %s", len(stored), exc)
+            sources["gold_fees"] = {"ok": False, "error": str(exc), "items": len(stored)}
+            return stored
 
     async def _secondary_valuations(self, league: str, values: dict[str, float], ex_per_div: float,
                                     sources: dict[str, dict[str, Any]]) -> tuple[list[Valuation], dict[str, Currency]]:
@@ -278,7 +299,7 @@ class Scanner:
         await asyncio.gather(*(ninja_one(c) for c in wanted), *(poe2db_one(c) for c in wanted))
         sources["enrichment"] = {"currencies": len(wanted), "reference_rates": len(ref_rates), "ranges": len(range_ev)}
 
-        graph2 = build_graph(snap, consensus, model, det, range_evidence=range_ev)
+        graph2 = build_graph(snap, consensus, model, det, range_evidence=range_ev, gold_fees=self.repo.gold_fees())
         confirmations: dict[tuple[str, str], float] = {}
         for (a, b), rates in ref_rates.items():
             e = graph2.edge(a, b)
@@ -348,7 +369,8 @@ class Scanner:
         snap = ExchangeSnapshot("poe2scout", scan["league"], scan["epoch"], snap_row.get("fetched_at", 0.0), pairs, currencies)
         consensus = consensus_values(pairs, "exalted", fixed=core_fixed_values(pairs))
         ex_per_div = consensus.values.get("divine") or 1.0
-        graph = build_graph(snap, consensus, self.cfg.model, self.cfg.detection)
+        gold_fees = self.repo.gold_fees()
+        graph = build_graph(snap, consensus, self.cfg.model, self.cfg.detection, gold_fees=gold_fees)
         vals = [Valuation(r["currency_id"], r["source"], r["value_ex"], r["value_div"], r["volume_ex"])
                 for r in self.repo.latest_valuations(scan["snapshot_id"])]
         self.league = scan["league"]

@@ -32,6 +32,7 @@ def build_graph(
     model: ModelConfig,
     det: DetectionConfig,
     range_evidence: dict[str, float] | None = None,
+    gold_fees: dict[str, float] | None = None,
 ) -> RateGraph:
     """Edges for every pair with volume that passes the liquidity minimums (both directions)."""
     g = RateGraph(n_pairs_total=len(snap.pairs))
@@ -55,5 +56,6 @@ def build_graph(
                 frm=frm, to=to, vwap=p.rate(frm, to), value_ex=p.value_traded_ex,
                 vol_frm=p.volume_of(frm), vol_to=p.volume_of(to), highest_stock_to=p.highest_stock_of(to),
                 range_frac=rng, residual=sign * resid, half_spread=hs, spread_basis=basis,
+                gold_fee=(gold_fees or {}).get(to),
             ))
     return g

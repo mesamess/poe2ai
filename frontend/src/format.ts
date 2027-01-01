@@ -63,3 +63,8 @@ export const TIER_LABEL: Record<string, string> = {
 /** Local wall-clock time (HH:MM) of an ISO timestamp. */
 export const hm = (iso: string | null | undefined): string =>
   iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
+
+/** Currency Exchange gold fee, e.g. "1.09M gold"; a trailing "+" means some legs' fees are unknown (lower bound). */
+export const goldText = (g: number | null | undefined, unknownLegs = 0): string =>
+  g == null ? '—' : `${g >= 1000 ? compact(g) : Math.round(g)}${unknownLegs > 0 ? '+' : ''} gold`
+export const GOLD_HELP = 'Currency Exchange gold fee: charged on each item you receive (per poe2db\'s fee list), paid when you place the order and not refunded if you cancel. Gold is not a tradable currency, so it is shown separately, not subtracted from profit.'

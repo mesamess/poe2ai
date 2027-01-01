@@ -37,6 +37,9 @@ model:                            # execution-cost model (calibrate with your Jo
   stock_share_cap: 0.25
   fill_participation: 0.10
   ui_minutes_per_leg: 1.5
+  # Currency Exchange gold fee (fee list scraped from poe2db, refreshed daily). Charged on what you receive.
+  gold_fee_basis: per_unit_received   # or per_order, if the in-game fee turns out not to scale with quantity
+  gold_value_ex_per_1000: 0.0         # >0 prices gold (ex per 1000 gold) and subtracts it from profit; 0 = report only
 
 sources:
   enable_poeninja: true

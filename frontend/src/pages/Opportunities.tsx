@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { CurrencyMap, Json, Leg, Opportunity, TradeDraft } from '../api'
-import { FLAG_HELP, ago, fmt, fmtSig, minutes, name, pct } from '../format'
+import { FLAG_HELP, GOLD_HELP, ago, compact, fmt, fmtSig, goldText, minutes, name, pct } from '../format'
 import { useData, useEscape } from '../useData'
 import { STATIC } from '../staticApi'
 import { Plot } from '../components/Plot'
@@ -16,6 +16,7 @@ export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; op
   const [maxSteps, setMaxSteps] = useState('')
   const [primary, setPrimary] = useState(true)
   const [theo, setTheo] = useState(false)
+  const [maxGold, setMaxGold] = useState('')
   const q = new URLSearchParams()
   if (tier) q.set('tier', tier)
   if (status) q.set('status', status)
@@ -40,6 +41,8 @@ export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; op
     { key: 'net', label: 'Net div', align: 'right', value: o => o.net_profit_div,
       render: o => <b className={o.net_profit_div > 0 ? 'good' : 'bad'}>{fmt(o.net_profit_div, 2)}</b> },
     { key: 'roi', label: 'ROI', align: 'right', value: o => o.net_roi, render: o => pct(o.net_roi) },
+    { key: 'gold', label: 'Gold fee', align: 'right', value: o => o.gold ?? 0, title: GOLD_HELP,
+      render: o => <span className="muted">{o.gold != null ? goldText(o.gold, o.gold_unknown_legs).replace(' gold', '') : '—'}</span> },
     { key: 'theo', label: 'Theo. edge', align: 'right', value: o => o.theoretical_edge, render: o => <span className="muted">{pct(o.theoretical_edge)}</span>,
       title: 'Edge at pure VWAP rates, no costs' },
     { key: 'liq', label: 'Liquidity', align: 'right', value: o => o.liquidity_score, render: o => fmt(o.liquidity_score, 0) },
@@ -71,12 +74,13 @@ export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; op
           <input placeholder="min ROI %" value={minRoi} onChange={e => setMinRoi(e.target.value)} size={8} />
           <input placeholder="min confidence" value={minConf} onChange={e => setMinConf(e.target.value)} size={10} />
           <input placeholder="max steps" value={maxSteps} onChange={e => setMaxSteps(e.target.value)} size={7} />
+          <input placeholder="max gold (k)" title="Hide routes whose Currency Exchange gold fee is above this many thousand gold" value={maxGold} onChange={e => setMaxGold(e.target.value)} size={10} />
           <label><input type="checkbox" checked={primary} onChange={e => setPrimary(e.target.checked)} /> best route per family</label>
           <label><input type="checkbox" checked={theo} onChange={e => setTheo(e.target.checked)} /> include theoretical</label>
           {loading && <span className="muted">updating…</span>}
         </div>
         <ErrorBox error={error} />
-        {data && <Table<Opportunity> rows={data.items} columns={columns} initialSort="" onRowClick={o => openOpp(o.key)}
+        {data && <Table<Opportunity> rows={maxGold && Number(maxGold) > 0 ? data.items.filter((o: Opportunity) => (o.gold ?? 0) <= Number(maxGold) * 1000) : data.items} columns={columns} initialSort="" onRowClick={o => openOpp(o.key)}
           rowClass={o => `row-${o.status}`} empty="No opportunities match these filters." />}
       </Card>
     </div>
@@ -95,19 +99,20 @@ function LegTable({ legs, cur }: { legs: Leg[]; cur: CurrencyMap }) {
   return (
     <table className="grid compact">
       <thead><tr><th>#</th><th>Give</th><th>Receive</th><th className="r">Market rate (VWAP)</th><th className="r">Est. spread</th>
-        <th className="r">Impact</th><th className="r">Effective rate</th><th className="r">Kept as change</th><th className="r">Pair vol/h</th><th className="r">Time</th></tr></thead>
+        <th className="r">Impact</th><th className="r">Effective rate</th><th className="r">Kept as change</th><th className="r">Pair vol/h</th><th className="r">Time</th><th className="r" title={GOLD_HELP}>Gold</th></tr></thead>
       <tbody>{legs.map((l, i) => (
         <tr key={i}>
           <td>{i + 1}</td>
-          <td><b>{fmt(l.q_spent, 0)}</b> <CurName cur={cur} id={l.frm} /></td>
-          <td><b>{fmt(l.q_out, 0)}</b> <CurName cur={cur} id={l.to} /></td>
-          <td className="r" title={`1 ${name(cur, l.frm)} = ${l.vwap} ${name(cur, l.to)}`}>{fmtSig(l.vwap, 5)}</td>
-          <td className="r" title={l.spread_basis.join(', ')}>{pct(l.half_spread, 2)}</td>
-          <td className="r">{pct(l.impact, 2)}</td>
-          <td className="r">{fmtSig(l.r_eff, 5)}</td>
-          <td className="r muted">{l.change > 0 ? `${fmt(l.change, 0)} ${name(cur, l.frm)}` : ''}</td>
-          <td className="r muted">{fmt(l.pair_value_ex / 1000, 0)}k ex</td>
-          <td className="r muted">{minutes(l.minutes)}</td>
+          <td><span className="qc"><b>{fmt(l.q_spent, 0)}</b><CurName cur={cur} id={l.frm} /></span></td>
+          <td><span className="qc"><b>{fmt(l.q_out, 0)}</b><CurName cur={cur} id={l.to} /></span></td>
+          <td className="r num" title={`1 ${name(cur, l.frm)} = ${l.vwap} ${name(cur, l.to)}`}>{fmtSig(l.vwap, 5)}</td>
+          <td className="r num" title={l.spread_basis.join(', ')}>{pct(l.half_spread, 2)}</td>
+          <td className="r num">{pct(l.impact, 2)}</td>
+          <td className="r num">{fmtSig(l.r_eff, 5)}</td>
+          <td className="r muted">{l.change > 0 ? <span className="qc"><b>{fmt(l.change, 0)}</b><CurName cur={cur} id={l.frm} /></span> : ''}</td>
+          <td className="r muted num">{compact(l.pair_value_ex)} ex</td>
+          <td className="r muted num">{minutes(l.minutes)}</td>
+          <td className="r muted num">{l.gold == null ? '?' : compact(l.gold)}</td>
         </tr>))}
       </tbody>
     </table>
@@ -142,6 +147,8 @@ export function OpportunityDetail({ oppKey, onClose, logTrade }: { oppKey: strin
               <Kpi label="Net profit" value={`${fmt(o.net_profit_div, 3)} div`} tone={o.net_profit_div > 0 ? 'good' : 'bad'} sub={`${pct(o.net_roi, 2)} ROI`} />
               <Kpi label="Confidence" value={fmt(o.confidence, 0)} tone={confTone(o.confidence)} sub={`liquidity ${fmt(o.liquidity_score, 0)}`} />
               <Kpi label="Time" value={minutes(o.minutes)} sub={`${o.n_steps} trades`} />
+              <Kpi label="Gold fee" value={<span title={GOLD_HELP}>{goldText(o.gold, o.gold_unknown_legs)}</span>}
+                sub={o.gold_per_div_profit ? `${compact(o.gold_per_div_profit)} gold per div profit` : 'paid when placing orders'} />
             </div>
 
             <Card title="Step-by-step execution (at optimal size)"><div className="table-wrap"><LegTable legs={o.legs ?? []} cur={cur} /></div></Card>
@@ -158,7 +165,8 @@ export function OpportunityDetail({ oppKey, onClose, logTrade }: { oppKey: strin
                   <tr><td>Item-specific edge after spreads</td><td className="r">{pct(o.idiosyncratic_edge, 2)}</td></tr>
                   <tr><td>At target size ({fmt(o.target_units, 0)} {startName})</td><td className="r">{fmt(o.target_net_profit_div, 3)} div · {pct(o.target_net_roi, 2)}</td></tr>
                   <tr><td>Min / max profitable / capacity</td><td className="r">{fmt(o.min_units, 0)} / {fmt(o.max_profitable_units, 0)} / {fmt(o.capacity_units, 0)} {startName}</td></tr>
-                  <tr><td>CX gold fees</td><td className="r muted">not included (gold, not currency)</td></tr>
+                  <tr title={GOLD_HELP}><td>Currency Exchange gold fees{o.gold_cost_ex ? ' (priced, subtracted above)' : ' (not subtracted)'}</td>
+                    <td className="r">{goldText(o.gold, o.gold_unknown_legs)}{o.target_gold != null && o.target_units !== o.invested_units ? <span className="muted"> · {goldText(o.target_gold)} at target</span> : null}</td></tr>
                 </tbody></table>
               </Card>
               <Card title="Confidence breakdown">

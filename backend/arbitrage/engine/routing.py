@@ -30,6 +30,8 @@ class Route:
     min_leg_value_ex: float = 0.0
     max_abs_residual_pct: float = 0.0
     flags: list[str] | None = None
+    gold: float = 0.0                 # Currency Exchange gold fees for the whole route
+    gold_unknown_legs: int = 0
 
     @property
     def credible(self) -> bool:
@@ -96,6 +98,7 @@ def best_routes(g: RateGraph, frm: str, to: str, amount: float, values: dict[str
             efficiency=efficiency, minutes=sim.minutes, legs=[asdict(leg) for leg in sim.legs],
             min_leg_value_ex=min(e.value_ex for e in edges),
             max_abs_residual_pct=(math.exp(max_resid) - 1) * 100, flags=flags,
+            gold=sim.gold, gold_unknown_legs=sim.gold_unknown_legs,
         ))
     # Credible routes first (no implausible gain / far-off-consensus legs), then the rest for transparency.
     routes.sort(key=lambda r: (not r.credible, -r.amount_out))

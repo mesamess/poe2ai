@@ -88,6 +88,20 @@ def parse_candles(page: str) -> tuple[str | None, list[Candle]]:
     return (htmllib.unescape(title.group(1)) if title else None), candles
 
 
+_GOLD_ROW = re.compile(r'<a class="[^"]*"[^>]*href="[^"]+">([^<]+)</a><span>([\d,.]+)</span>')
+
+
+def parse_gold_fees(body: str) -> dict[str, float]:
+    """poe2db's Currency Exchange page: item name -> gold fee (rows are "<a>Name</a><span>gold</span>")."""
+    fees: dict[str, float] = {}
+    for name, val in _GOLD_ROW.findall(body):
+        try:
+            fees[htmllib.unescape(name).strip()] = float(val.replace(",", ""))
+        except ValueError:
+            continue
+    return fees
+
+
 class Poe2dbSource:
     def __init__(self, http: HttpClient, base: str, ttl: dict[str, int]) -> None:
         self.http = http
@@ -97,6 +111,10 @@ class Poe2dbSource:
     async def economy_overview(self) -> tuple[list[Poe2dbPair], float]:
         res = await self.http.get(f"{self.base}/Economy", ttl=self.ttl.get("poe2db_page", 3600))
         return parse_pair_rows(res.body), res.fetched_at
+
+    async def gold_fees(self) -> tuple[dict[str, float], float]:
+        res = await self.http.get(f"{self.base}/us/Currency_Exchange", ttl=self.ttl.get("poe2db_gold_fees", 86400))
+        return parse_gold_fees(res.body), res.fetched_at
 
     async def currency_page(self, currency_id: str) -> tuple[list[Poe2dbPair], str | None, list[Candle], float]:
         res = await self.http.get(f"{self.base}/Economy_{currency_id}", ttl=self.ttl.get("poe2db_page", 3600))

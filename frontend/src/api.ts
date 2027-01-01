@@ -5,7 +5,7 @@ export type CurrencyMap = Record<string, CurrencyMeta>
 export type Leg = {
   frm: string; to: string; q_in: number; q_spent: number; q_out: number; vwap: number; r_eff: number
   half_spread: number; impact: number; trade_value_ex: number; pair_value_ex: number; minutes: number
-  change: number; spread_basis: string[]
+  change: number; spread_basis: string[]; gold?: number | null
 }
 
 export type Opportunity = {
@@ -21,6 +21,7 @@ export type Opportunity = {
   epochs_seen: number; first_seen_at: number | null; risk_adjusted_profit_div: number
   categories: string[]; family: string; is_primary: boolean; variants: number
   structural_share: number; idiosyncratic_edge: number; execution_style: 'take' | 'flip'
+  gold?: number; gold_unknown_legs?: number; gold_cost_ex?: number; target_gold?: number; gold_per_div_profit?: number | null
 }
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {

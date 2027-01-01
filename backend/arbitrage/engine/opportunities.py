@@ -62,12 +62,17 @@ class Opportunity:
     family: str = ""                   # the legs that drive the edge; routes sharing them are variants
     is_primary: bool = True
     variants: int = 1
+    gold: float = 0.0                  # Currency Exchange gold fees at the headline size
+    gold_unknown_legs: int = 0         # legs whose fee is unknown (gold is then a lower bound)
+    gold_cost_ex: float = 0.0          # gold priced in ex and already subtracted (0 unless configured)
+    target_gold: float = 0.0
 
     def to_dict(self, ex_per_div: float) -> dict:
         d = asdict(self)
         d["net_profit_div"] = self.net_profit_ex / ex_per_div
         d["gross_profit_div"] = self.gross_profit_ex / ex_per_div
         d["invested_div"] = self.invested_ex / ex_per_div
+        d["gold_per_div_profit"] = (self.gold / d["net_profit_div"]) if d["net_profit_div"] > 0 else None
         d["target_net_profit_div"] = self.target_net_profit_ex / ex_per_div
         d["risk_adjusted_profit_div"] = self.risk_adjusted_profit_ex / ex_per_div
         return d
@@ -188,6 +193,8 @@ def evaluate_cycle(
         categories=cats,
         family=family_key(edges),
         structural_share=share, idiosyncratic_edge=idio, execution_style=style,
+        gold=head.gold, gold_unknown_legs=head.gold_unknown_legs, gold_cost_ex=head.gold_cost_ex,
+        target_gold=target_sim.gold,
     )
 
 
