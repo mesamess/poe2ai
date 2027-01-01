@@ -17,7 +17,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
       <div className="kpis">
         <Kpi label="Finished trades" value={s?.n ?? 0}
           sub={[s?.open ? `${s.open} in progress` : '', s?.drafts ? `${s.drafts} draft${s.drafts > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || undefined} />
-        <Kpi label="Realized profit" value={`${fmt(s?.realized_profit_div, 2)} div`} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'} />
+        <Kpi label="Realized profit" value={<span className="qc">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<CurName cur={cur} id="divine" /></span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'} />
         <Kpi label="Win rate" value={pct(s?.win_rate, 0)} />
         <Kpi label="Gold spent" value={<span title={GOLD_HELP}>{s?.has_gold_fees === false ? '—' : goldText(s?.gold_spent ?? 0, s?.gold_unknown_legs)}</span>}
           sub={s?.has_gold_fees === false ? 'fee list not loaded yet: run a scan' : 'worked out from the Currency Exchange fee list'} />
