@@ -1,7 +1,7 @@
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { api, type Json, type TradeDraft } from '../api'
 import { GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct } from '../format'
-import { useData } from '../useData'
+import { useData, usePersisted } from '../useData'
 import { Card, CurName, ErrorBox, Icon, Kpi, Ratio, RouteView } from '../components/ui'
 import { Plot } from '../components/Plot'
 
@@ -18,7 +18,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
       <div className="kpis">
         <Kpi label="Finished trades" value={s?.n ?? 0}
           sub={[s?.open ? `${s.open} in progress` : '', s?.drafts ? `${s.drafts} draft${s.drafts > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || undefined} />
-        <Kpi label="Realized profit" value={<span className="qc"><Icon cur={cur} id="divine" />{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<span className="kpi-name">{name(cur, 'divine')}</span></span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'} />
+        <Kpi label="Realized profit" value={<span className="qc">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<Icon cur={cur} id="divine" /><span className="kpi-name">{name(cur, 'divine')}</span></span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'} />
         <ProfitChart items={trades.data?.items ?? []} />
         <Kpi label="Gold spent" value={<span title={GOLD_HELP}>{s?.has_gold_fees === false ? '—' : goldText(s?.gold_spent ?? 0, s?.gold_unknown_legs)}</span>}
           sub={s?.has_gold_fees === false ? 'fee list not loaded yet: run a scan' : 'worked out from the Currency Exchange fee list'} />
@@ -54,7 +54,8 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                   <td className="r">{pct(t.vs_expected, 2)}</td>
                   <td className="r muted" title={t.gold_per_div_profit ? `${compact(t.gold_per_div_profit)} gold per div of profit` : GOLD_HELP}>
                     {t.gold ? goldText(t.gold, t.gold_unknown_legs).replace(' gold', '') : t.legs?.length ? '—' : ''}</td>
-                  <td className="r muted">{t.duration_minutes ? minutes(t.duration_minutes) : ''}</td>
+                  <td className="r muted nowrap">{t.status === 'open' && t.started_at ? <LiveTimer since={t.started_at} />
+                    : t.duration_minutes ? minutes(t.duration_minutes) : ''}</td>
                   <td onClick={e => e.stopPropagation()} className="nowrap">
                     <button className="link" onClick={() => logTrade({ trade: t, cur })}>{t.status === 'open' ? 'finish' : t.status === 'draft' ? 'continue' : 'edit'}</button>{' · '}
                     <button className="link" onClick={async () => { if (confirm(t.status === 'draft' ? 'Discard this draft?' : 'Delete this trade from the journal?')) { await api.del(`/api/trades/${t.id}`); trades.reload() } }}>delete</button>
@@ -109,27 +110,79 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
   )
 }
 
-const CHART_CONFIG = { displayModeBar: false, staticPlot: false }
+const CHART_CONFIG = { displayModeBar: false }
 
-/** Cumulative realized profit (div) over finished trades, in time order: replaces the win-rate box. */
+/** Running clock for a trade in progress: time since it was started, ticking every second. */
+function LiveTimer({ since }: { since: string }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
+  const sec = Math.max(0, Math.floor((now - Date.parse(since)) / 1000))
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return <span className="live-timer" title={`started ${new Date(since).toLocaleString()}`}>● {h > 0 ? `${h}h ${pad(m)}m ${pad(x)}s` : `${m}m ${pad(x)}s`}</span>
+}
+
+type Bucket = 'hour' | 'day' | 'week'
+const BUCKET_MS: Record<Bucket, number> = { hour: 3600e3, day: 86400e3, week: 7 * 86400e3 }
+const BUCKET_MAX: Record<Bucket, number> = { hour: 48, day: 60, week: 52 }       // how far back the chart reaches
+const bucketStart = (ms: number, b: Bucket) => {
+  const d = new Date(ms)
+  d.setMinutes(0, 0, 0)
+  if (b !== 'hour') d.setHours(0)
+  if (b === 'week') d.setDate(d.getDate() - ((d.getDay() + 6) % 7))           // weeks start on Monday
+  return d.getTime()
+}
+const bucketLabel = (ms: number, b: Bucket) => b === 'hour'
+  ? new Date(ms).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  : b === 'day' ? new Date(ms).toLocaleDateString([], { day: '2-digit', month: 'short' })
+    : `week of ${new Date(ms).toLocaleDateString([], { day: '2-digit', month: 'short' })}`
+
+/** Realized profit (div) per hour / day / week, as a running total up to now: replaces the win-rate box. */
 function ProfitChart({ items }: { items: Json[] }) {
-  const pts = items.filter(t => t.status === 'closed' && t.profit_div != null && (t.finished_at || t.created_at))
-    .map(t => ({ at: t.finished_at ?? t.created_at, p: t.profit_div as number }))
-    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-  // x = trade number (0 = start), so a handful of trades on the same day still reads as a line; hover shows the date
-  let run = 0
-  const ys = pts.length ? [0, ...pts.map(p => (run += p.p))] : []
-  const labels = pts.length ? ['start', ...pts.map(p => new Date(p.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }))] : []
-  const data = useMemo(() => [{ x: ys.map((_, i) => i), y: ys, text: labels, type: 'scatter', mode: 'lines+markers',
-    line: { color: run >= 0 ? '#3fb950' : '#f85149', width: 2 }, marker: { size: 5 }, fill: 'tozeroy',
-    fillcolor: run >= 0 ? 'rgba(63,185,80,.12)' : 'rgba(248,81,73,.12)',
-    hovertemplate: '%{text}<br>%{y:.1f} div total<extra></extra>' }], [JSON.stringify(ys)]) // eslint-disable-line react-hooks/exhaustive-deps
-  const layout = useMemo(() => ({ margin: { l: 28, r: 6, t: 4, b: 4 }, showlegend: false, hovermode: 'closest',
-    xaxis: { visible: false }, yaxis: { tickfont: { size: 9 }, nticks: 3, zeroline: true } }), [])
+  const [bucket, setBucket] = usePersisted<Bucket>('journal.profitBucket', 'day')
+  const trades = items.filter(t => t.status === 'closed' && t.profit_div != null && (t.finished_at || t.created_at))
+    .map(t => ({ at: Date.parse(t.finished_at ?? t.created_at), p: t.profit_div as number }))
+  const series = useMemo(() => {
+    if (!trades.length) return null
+    const step = BUCKET_MS[bucket]
+    const last = bucketStart(Date.now(), bucket)
+    let first = bucketStart(Math.min(...trades.map(t => t.at)), bucket)
+    first = Math.max(first, last - (BUCKET_MAX[bucket] - 1) * step)
+    const before = trades.filter(t => t.at < first).reduce((a, t) => a + t.p, 0)    // older profit starts the total
+    const xs: number[] = []; const per: number[] = []
+    for (let b = first; b <= last; b = bucket === 'hour' ? b + step : bucketStart(b + step + 3600e3, bucket)) { xs.push(b); per.push(0) }  // days/weeks: +1h then floor, DST-safe
+    for (const t of trades) {
+      if (t.at < first) continue
+      const k = xs.indexOf(bucketStart(t.at, bucket))
+      if (k >= 0) per[k] += t.p
+    }
+    let run = before
+    const total = per.map(p => (run += p))
+    // one extra point a bucket earlier holding the total before the chart starts, so even one bucket draws a line
+    const x0 = bucket === 'hour' ? first - step : bucketStart(first - step + 3600e3, bucket)
+    return { x: [x0, ...xs].map(b => new Date(b)), total: [before, ...total], per: [0, ...per],
+      labels: [x0, ...xs].map(b => bucketLabel(b, bucket)), end: run }
+  }, [JSON.stringify(trades), bucket]) // eslint-disable-line react-hooks/exhaustive-deps
+  const data = useMemo(() => series ? [{
+    x: series.x, y: series.total, customdata: series.per, text: series.labels, type: 'scatter', mode: series.x.length > 30 ? 'lines' : 'lines+markers',
+    line: { color: series.end >= 0 ? '#3fb950' : '#f85149', width: 2, shape: 'hv' }, marker: { size: 4 }, fill: 'tozeroy',
+    fillcolor: series.end >= 0 ? 'rgba(63,185,80,.12)' : 'rgba(248,81,73,.12)',
+    hovertemplate: '%{text}<br>%{customdata:+.1f} div · total %{y:.1f} div<extra></extra>',
+  }] : [], [series])
+  const layout = useMemo(() => {
+    const ends = series ? [series.x[0], series.x[series.x.length - 1]] : []
+    const short = (d: Date) => bucket === 'hour' ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { day: '2-digit', month: 'short' })
+    return { margin: { l: 28, r: 22, t: 4, b: 16 }, showlegend: false, hovermode: 'closest',
+      xaxis: { showgrid: false, tickfont: { size: 9 }, tickmode: 'array', tickvals: ends, ticktext: ends.map(short) },   // first and last only
+      yaxis: { tickfont: { size: 9 }, nticks: 3, zeroline: true } }
+  }, [bucket, series])
   return (
     <div className="kpi kpi-chart">
-      <div className="kpi-l">Profit over time</div>
-      {pts.length === 0 ? <div className="kpi-s">finish a trade to start the chart</div>
+      <div className="kpi-l row-between"><span className="ellipsis" title="Realized profit over time">Profit over time</span>
+        <span className="mini-seg">{(['hour', 'day', 'week'] as Bucket[]).map(b =>
+          <button key={b} className={b === bucket ? 'on' : ''} onClick={() => setBucket(b)} title={`${{ hour: 'Hourly', day: 'Daily', week: 'Weekly' }[b]} running total`}>
+            {{ hour: 'H', day: 'D', week: 'W' }[b]}</button>)}</span></div>
+      {!series ? <div className="kpi-s">finish a trade to start the chart</div>
         : <Plot height={62} data={data} layout={layout} config={CHART_CONFIG} />}
     </div>
   )

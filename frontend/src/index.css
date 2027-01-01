@@ -115,3 +115,9 @@ td.num { white-space: nowrap; }
 tr.draft-row td { opacity: .8; }
 .kpi-v .kpi-name { color: var(--text); font-weight: 500; }
 .kpi-chart { padding-bottom: 2px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.mini-seg { display: inline-flex; gap: 2px; }
+.mini-seg button { font-size: 10px; padding: 0 6px; line-height: 16px; border-radius: 4px; background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer; }
+.mini-seg button.on { color: var(--accent); border-color: var(--accent); }
+.live-timer { color: var(--warn); font-variant-numeric: tabular-nums; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
