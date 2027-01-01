@@ -12,13 +12,21 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
   const [open, setOpen] = useState<number | null>(null)
   const s = trades.data?.summary
   const cal = s?.calibration
+  // per-trade and today's figures, from finished trades (drafts and trades in progress excluded)
+  const finished = (trades.data?.items ?? []).filter((t: Json) => t.status === 'closed' && t.profit_div != null)
+  const avgPerTrade = finished.length ? finished.reduce((a: number, t: Json) => a + t.profit_div, 0) / finished.length : null
+  const startOfDay = new Date().setHours(0, 0, 0, 0)
+  const today = finished.filter((t: Json) => Date.parse(t.finished_at ?? t.created_at) >= startOfDay).reduce((a: number, t: Json) => a + t.profit_div, 0)
   const cur = watch.data?.currencies ?? {}
   return (
     <div className="stack">
       <div className="kpis">
         <Kpi label="Finished trades" value={s?.n ?? 0}
-          sub={[s?.open ? `${s.open} in progress` : '', s?.drafts ? `${s.drafts} draft${s.drafts > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || undefined} />
-        <Kpi label="Realized profit" value={<span className="qc kpi-big">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<Icon cur={cur} id="divine" size={34} /><span className="kpi-name">{name(cur, 'divine')}</span></span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'} />
+          sub={<>{avgPerTrade != null && <span title="Average realized profit per finished trade">avg <b className={avgPerTrade >= 0 ? 'good' : 'bad'}>{avgPerTrade >= 0 ? '+' : ''}{fmt(avgPerTrade, 1)} div</b> / trade</span>}
+            {[s?.open ? `${s.open} in progress` : '', s?.drafts ? `${s.drafts} draft${s.drafts > 1 ? 's' : ''}` : ''].filter(Boolean).map(x => <div key={x}>{x}</div>)}</>} />
+        <Kpi label="Realized profit" value={<span className="qc kpi-big">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<Icon cur={cur} id="divine" size={34} /><span className="kpi-name">{name(cur, 'divine')}</span></span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'}
+          sub={<span className="kpi-split"><span>total profit, all time</span>
+            <span title="Realized profit from trades finished today (local time)">today <b className={today >= 0 ? 'good' : 'bad'}>{today >= 0 ? '+' : ''}{fmt(today, 1)} div</b></span></span>} />
         <ProfitChart items={trades.data?.items ?? []} />
         <Kpi label="Gold spent" value={<span title={GOLD_HELP}>{s?.has_gold_fees === false ? '—' : goldText(s?.gold_spent ?? 0, s?.gold_unknown_legs)}</span>}
           sub={s?.has_gold_fees === false ? 'fee list not loaded yet: run a scan' : 'worked out from the Currency Exchange fee list'} />

@@ -154,3 +154,7 @@ nav button { white-space: nowrap; }
 .top .rate-strip { margin-left: auto; margin-right: 0; }
 .top { gap: 12px; }
 .top .rate-strip { gap: 10px; }
+.kpi-aside { font-size: 12px; font-weight: 500; margin-left: 10px; }
+.kpi-split { display: flex; justify-content: space-between; gap: 8px; }
+.kpi-split { flex-direction: column; gap: 0; }
+.kpi-split > span { white-space: nowrap; }
