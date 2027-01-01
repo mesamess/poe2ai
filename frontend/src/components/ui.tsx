@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { CurrencyMap } from '../api'
-import { FLAG_HELP, TIER_LABEL } from '../format'
+import { FLAG_HELP, TIER_LABEL, fmtRatio } from '../format'
 
 export const Icon = ({ cur, id, size = 18 }: { cur: CurrencyMap; id: string; size?: number }) =>
   cur[id]?.icon ? <img src={cur[id]!.icon!} alt="" width={size} height={size} className="icon" loading="lazy" /> : null
@@ -45,3 +45,18 @@ export const confTone = (c: number) => (c >= 65 ? 'good' : c >= 45 ? 'warn' : 'b
 
 export const ErrorBox = ({ error }: { error: string | null }) => (error ? <div className="error">{error}</div> : null)
 export const Loading = () => <div className="muted pad">Loading…</div>
+
+/**
+ * An exchange rate written like the in-game Currency Exchange "Market Ratio": "1.60 : 1", with the cheaper item's
+ * count on the left so the right side is always 1. `rate` = units of `to` received per 1 `from` given.
+ */
+export function Ratio({ cur, frm, to, rate, size = 16 }: { cur: CurrencyMap; frm: string; to: string; rate: number | null | undefined; size?: number }) {
+  if (rate == null || !Number.isFinite(rate) || rate <= 0) return <span className="muted">—</span>
+  const [n, a, b] = rate >= 1 ? [rate, to, frm] : [1 / rate, frm, to]
+  const nm = (id: string) => cur[id]?.name ?? id
+  return (
+    <span className="ratio" title={`${fmtRatio(n)} ${nm(a)} = 1 ${nm(b)}  (1 ${nm(frm)} = ${rate.toPrecision(5)} ${nm(to)})`}>
+      {fmtRatio(n)}<Icon cur={cur} id={a} size={size} /> : 1<Icon cur={cur} id={b} size={size} />
+    </span>
+  )
+}

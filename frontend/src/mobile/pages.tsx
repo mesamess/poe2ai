@@ -4,7 +4,7 @@ import type { CurrencyMap, Json, Leg, Opportunity } from '../api'
 import { FLAG_HELP, GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct, signedPct } from '../format'
 import { useData } from '../useData'
 import { Plot } from '../components/Plot'
-import { Bar, ErrorBox, Icon, Loading, confTone } from '../components/ui'
+import { Bar, ErrorBox, Icon, Loading, Ratio, confTone } from '../components/ui'
 import { M_PLOT_CONFIG, OppCard, RouteChain, Section, Segmented, Sheet, Stat, Tier, mPlotLayout } from './parts'
 
 // ------------------------------------------------------------------ home
@@ -143,7 +143,7 @@ function StepCard({ l, i, cur }: { l: Leg; i: number; cur: CurrencyMap }) {
       <div className="m-step-body">
         <div className="m-step-line"><span className="muted">Give</span><b>{fmt(l.q_spent, 0)}</b><span className="m-step-cur"><Icon cur={cur} id={l.frm} size={20} />{name(cur, l.frm)}</span></div>
         <div className="m-step-line"><span className="muted">Get</span><b>{fmt(l.q_out, 0)}</b><span className="m-step-cur"><Icon cur={cur} id={l.to} size={20} />{name(cur, l.to)}</span></div>
-        <div className="m-step-meta">rate {fmtSig(l.r_eff, 5)} (market {fmtSig(l.vwap, 5)}) · spread {pct(l.half_spread, 1)} · impact {pct(l.impact, 1)} · ~{minutes(l.minutes)}
+        <div className="m-step-meta">rate <Ratio cur={cur} frm={l.frm} to={l.to} rate={l.r_eff} size={13} /> (market <Ratio cur={cur} frm={l.frm} to={l.to} rate={l.vwap} size={13} />) · spread {pct(l.half_spread, 1)} · impact {pct(l.impact, 1)} · ~{minutes(l.minutes)}
           {l.change > 0 && <> · keep {fmt(l.change, 0)} {name(cur, l.frm)}</>}
           {' · '}{l.gold == null ? 'gold fee unknown' : goldText(l.gold)}</div>
       </div>

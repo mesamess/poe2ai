@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api, type CurrencyMap, type Json } from '../api'
-import { GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct, signedPct } from '../format'
-import { Card, CurName, ErrorBox, RouteView } from '../components/ui'
+import { GOLD_HELP, compact, fmt, goldText, minutes, name, pct, signedPct } from '../format'
+import { Card, CurName, ErrorBox, RouteView, Ratio } from '../components/ui'
 
 export function RoutePlanner({ currencies }: { currencies: CurrencyMap }) {
   const [frm, setFrm] = useState('chaos')
@@ -47,7 +47,7 @@ export function RoutePlanner({ currencies }: { currencies: CurrencyMap }) {
           </table>))}
         {res?.routes?.[0] && (
           <div className="small muted mt">Best route legs: {res.routes[0].legs.map((l: Json, i: number) =>
-            <span key={i}>{i > 0 && ' · '}{fmt(l.q_spent, 0)} {name(cur, l.frm)} → {fmt(l.q_out, 0)} {name(cur, l.to)} @ {fmtSig(l.r_eff, 5)}</span>)}</div>
+            <span key={i}>{i > 0 && ' · '}{fmt(l.q_spent, 0)} {name(cur, l.frm)} → {fmt(l.q_out, 0)} {name(cur, l.to)} at <Ratio cur={cur} frm={l.frm} to={l.to} rate={l.r_eff} size={14} /></span>)}</div>
         )}
       </Card>
     </div>

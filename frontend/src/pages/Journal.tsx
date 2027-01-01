@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import { api, type Json, type TradeDraft } from '../api'
 import { GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct } from '../format'
 import { useData } from '../useData'
-import { Card, CurName, ErrorBox, Kpi, RouteView } from '../components/ui'
+import { Card, CurName, ErrorBox, Kpi, Ratio, RouteView } from '../components/ui'
 
 export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDraft) => void }) {
   const trades = useData<Json>('/api/trades', 60000, [rev])
@@ -65,13 +65,13 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                           <th className="r">You paid vs market</th><th className="r">Model assumed</th><th className="r" title={GOLD_HELP}>Gold fee</th></tr></thead>
                         <tbody>{t.legs.map((l: Json, i: number) => (
                           <tr key={i}><td>{i + 1}</td>
-                            <td>{l.give_qty != null ? fmt(l.give_qty, 0) : '…'} <CurName cur={cur} id={l.give_currency} /></td>
-                            <td>{l.get_qty != null ? fmt(l.get_qty, 0) : '…'} <CurName cur={cur} id={l.get_currency} /></td>
-                            <td className="r">{fmtSig(l.actual_rate, 5)}</td>
-                            <td className="r muted">{fmtSig(l.market_rate, 5)}</td>
+                            <td><span className="qc"><b>{l.give_qty != null ? fmt(l.give_qty, 0) : '…'}</b><CurName cur={cur} id={l.give_currency} /></span></td>
+                            <td><span className="qc"><b>{l.get_qty != null ? fmt(l.get_qty, 0) : '…'}</b><CurName cur={cur} id={l.get_currency} /></span></td>
+                            <td className="r"><Ratio cur={cur} frm={l.give_currency} to={l.get_currency} rate={l.actual_rate} /></td>
+                            <td className="r muted"><Ratio cur={cur} frm={l.give_currency} to={l.get_currency} rate={l.market_rate} /></td>
                             <td className={`r ${l.realized_cost == null ? '' : l.realized_cost <= (l.model_cost ?? 0) ? 'good' : 'bad'}`}>{pct(l.realized_cost, 2)}</td>
                             <td className="r muted">{pct(l.model_cost, 2)}</td>
-                            <td className="r muted">{l.gold != null ? goldText(l.gold) : l.get_qty != null ? 'fee unknown' : '…'}</td></tr>))}
+                            <td className="r muted num">{l.gold != null ? goldText(l.gold) : l.get_qty != null ? 'fee unknown' : '…'}</td></tr>))}
                         </tbody>
                       </table>) : <span className="muted">Logged without steps.</span>}
                     {t.leftover_ex ? <p className="small muted">Leftover intermediate currency worth {fmt(t.leftover_ex, 0)} ex is included in profit.</p> : null}

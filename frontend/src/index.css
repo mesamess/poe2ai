@@ -105,3 +105,7 @@ td.num { white-space: nowrap; }
 /* opportunity drawer: six KPIs as one row when there's room, otherwise a tidy 3×2 grid */
 .drawer .kpis { grid-template-columns: repeat(3, 1fr); }
 @media (min-width: 1150px) { .drawer .kpis { grid-template-columns: repeat(6, 1fr); } }
+
+/* in-game style ratio "1.60 [icon] : 1 [icon]" */
+.ratio { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ratio .icon { margin: 0 1px; }

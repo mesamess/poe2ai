@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import type { CurrencyMap, Json, Leg, Opportunity, TradeDraft } from '../api'
-import { FLAG_HELP, GOLD_HELP, ago, compact, fmt, fmtSig, goldText, minutes, name, pct } from '../format'
+import { FLAG_HELP, GOLD_HELP, ago, compact, fmt, goldText, minutes, name, pct } from '../format'
 import { useData, useEscape } from '../useData'
 import { STATIC } from '../staticApi'
 import { Plot } from '../components/Plot'
 import { Table, type Column } from '../components/Table'
-import { Bar, Card, CurName, ErrorBox, Flag, Kpi, Loading, RouteView, StatusBadge, TierBadge, confTone } from '../components/ui'
+import { Bar, Card, CurName, ErrorBox, Flag, Kpi, Loading, Ratio, RouteView, StatusBadge, TierBadge, confTone } from '../components/ui'
 
 export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; openOpp: (key: string) => void; logTrade: (d: TradeDraft) => void }) {
   const [tier, setTier] = useState('')
@@ -105,10 +105,10 @@ function LegTable({ legs, cur }: { legs: Leg[]; cur: CurrencyMap }) {
           <td>{i + 1}</td>
           <td><span className="qc"><b>{fmt(l.q_spent, 0)}</b><CurName cur={cur} id={l.frm} /></span></td>
           <td><span className="qc"><b>{fmt(l.q_out, 0)}</b><CurName cur={cur} id={l.to} /></span></td>
-          <td className="r num" title={`1 ${name(cur, l.frm)} = ${l.vwap} ${name(cur, l.to)}`}>{fmtSig(l.vwap, 5)}</td>
+          <td className="r num"><Ratio cur={cur} frm={l.frm} to={l.to} rate={l.vwap} /></td>
           <td className="r num" title={l.spread_basis.join(', ')}>{pct(l.half_spread, 2)}</td>
           <td className="r num">{pct(l.impact, 2)}</td>
-          <td className="r num">{fmtSig(l.r_eff, 5)}</td>
+          <td className="r num"><Ratio cur={cur} frm={l.frm} to={l.to} rate={l.r_eff} /></td>
           <td className="r muted">{l.change > 0 ? <span className="qc"><b>{fmt(l.change, 0)}</b><CurName cur={cur} id={l.frm} /></span> : ''}</td>
           <td className="r muted num">{compact(l.pair_value_ex)} ex</td>
           <td className="r muted num">{minutes(l.minutes)}</td>

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, type CurrencyMap, type Json, type Opportunity, type TradeDraft } from '../api'
-import { fmt, fmtSig, hm, name, pct } from '../format'
+import { fmt, hm, name, pct } from '../format'
 import { useEscape } from '../useData'
-import { CurName, ErrorBox, RouteView } from './ui'
+import { CurName, ErrorBox, Ratio, RouteView } from './ui'
 
 type Step = {
   give_currency: string; give_qty: string; get_currency: string; get_qty: string
@@ -158,8 +158,8 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
                   {freeForm ? <CurrencyInput cur={cur} value={s.get_currency} onChange={v => setStep(i, { get_currency: v })} />
                     : <CurName cur={cur} id={s.get_currency} />}
                 </div></td>
-                <td className="r">{rate != null ? fmtSig(rate, 5) : ''}</td>
-                <td className="r muted" title={s.market_rate ? `market VWAP ${fmtSig(s.market_rate, 5)}` : ''}>{s.plan_rate ? fmtSig(s.plan_rate, 5) : ''}</td>
+                <td className="r">{rate != null ? <Ratio cur={cur} frm={s.give_currency} to={s.get_currency} rate={rate} /> : ''}</td>
+                <td className="r muted">{s.plan_rate ? <Ratio cur={cur} frm={s.give_currency} to={s.get_currency} rate={s.plan_rate} /> : ''}</td>
                 <td className={`r ${rate && s.plan_rate ? (rate >= s.plan_rate ? 'good' : 'bad') : ''}`}>{rate && s.plan_rate ? pct(rate / s.plan_rate - 1, 1) : ''}</td>
                 <td>{freeForm && steps.length > 1 && i === steps.length - 1 &&
                   <button className="link" onClick={() => setSteps(ss => ss.slice(0, -1))}>remove</button>}</td>

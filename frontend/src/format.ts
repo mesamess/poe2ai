@@ -68,3 +68,7 @@ export const hm = (iso: string | null | undefined): string =>
 export const goldText = (g: number | null | undefined, unknownLegs = 0): string =>
   g == null ? '—' : `${g >= 1000 ? compact(g) : Math.round(g)}${unknownLegs > 0 ? '+' : ''} gold`
 export const GOLD_HELP = 'Currency Exchange gold fee: charged on each item you receive (per poe2db\'s fee list), paid when you place the order and not refunded if you cancel. Gold is not a tradable currency, so it is shown separately, not subtracted from profit.'
+
+/** Ratio number as the game shows it: two decimals ("1.60"), no decimals from 10,000 up. */
+export const fmtRatio = (x: number): string =>
+  x >= 10000 ? Math.round(x).toLocaleString('en-US') : x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
