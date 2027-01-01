@@ -4,7 +4,7 @@ import type { CurrencyMap, Json, Leg, Opportunity, TradeDraft } from '../api'
 import { FLAG_HELP, GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct, signedPct } from '../format'
 import { useData, usePersisted } from '../useData'
 import { Plot } from '../components/Plot'
-import { Bar, ErrorBox, Icon, Loading, Ratio, confTone } from '../components/ui'
+import { Amt, Bar, ErrorBox, Gold, Icon, Loading, Ratio, confTone } from '../components/ui'
 import { M_PLOT_CONFIG, OppCard, RouteChain, Section, Segmented, Sheet, Stat, Tier, mPlotLayout } from './parts'
 
 // ------------------------------------------------------------------ home
@@ -146,7 +146,7 @@ function StepCard({ l, i, cur }: { l: Leg; i: number; cur: CurrencyMap }) {
         <div className="m-step-line"><span className="muted">Get</span><b>{fmt(l.q_out, 0)}</b><span className="m-step-cur"><Icon cur={cur} id={l.to} size={20} />{name(cur, l.to)}</span></div>
         <div className="m-step-meta">rate <Ratio cur={cur} frm={l.frm} to={l.to} rate={l.r_eff} size={13} /> (market <Ratio cur={cur} frm={l.frm} to={l.to} rate={l.vwap} size={13} />) · spread {pct(l.half_spread, 1)} · impact {pct(l.impact, 1)} · ~{minutes(l.minutes)}
           {l.change > 0 && <> · keep {fmt(l.change, 0)} {name(cur, l.frm)}</>}
-          {' · '}{l.gold == null ? 'gold fee unknown' : goldText(l.gold)}</div>
+          {' · '}{l.gold == null ? 'gold fee unknown' : <Gold v={l.gold} size={14} />}</div>
       </div>
     </div>
   )
@@ -157,7 +157,6 @@ export function MOppSheet({ oppKey, onClose, logTrade }: { oppKey: string; onClo
   const o: Opportunity | undefined = data?.opportunity
   const cur: CurrencyMap = data?.currencies ?? {}
   const exPerDiv: number = data?.ex_per_div ?? 1
-  const startName = o ? name(cur, o.start) : ''
   return (
     <Sheet title="Trade details" onClose={onClose}>
       <ErrorBox error={error} />
@@ -168,13 +167,13 @@ export function MOppSheet({ oppKey, onClose, logTrade }: { oppKey: string; onClo
             <div className="m-meta"><Tier tier={o.tier} /><span className={`badge status-${o.status}`}>{o.status}</span>
               <span className={`badge style-${o.execution_style}`}>{o.execution_style === 'flip' ? 'flip: post orders & wait' : 'take existing orders'}</span></div>
             <div className="m-grid2">
-              <Stat label="Invest" value={`${fmt(o.invested_units, 0)} ${startName}`} sub={`≈ ${fmt(o.invested_div, 2)} div`} />
-              <Stat label="Get back" value={`${fmt(o.expected_return_units, 1)} ${startName}`} sub="incl. change kept" />
-              <Stat label="Net profit" value={`${fmt(o.net_profit_div, 2)} div`} sub={`${pct(o.net_roi, 1)} ROI`} tone={o.net_profit_div > 0 ? 'good' : 'bad'} />
+              <Stat label="Invest" value={<Amt cur={cur} id={o.start} v={o.invested_units} d={0} size={20} />} sub={<span className="amt">≈ {fmt(o.invested_div, 2)}<Icon cur={cur} id="divine" size={14} /></span>} />
+              <Stat label="Get back" value={<Amt cur={cur} id={o.start} v={o.expected_return_units} d={1} size={20} />} sub="incl. change kept" />
+              <Stat label="Net profit" value={<Amt cur={cur} id="divine" v={o.net_profit_div} size={20} />} sub={`${pct(o.net_roi, 1)} ROI`} tone={o.net_profit_div > 0 ? 'good' : 'bad'} />
               <Stat label="Confidence" value={fmt(o.confidence, 0)} tone={confTone(o.confidence)} sub={`${minutes(o.minutes)} · ${o.n_steps} trades`} />
             </div>
-            <div className="m-gold" title={GOLD_HELP}><span>Gold fee</span><b>{goldText(o.gold, o.gold_unknown_legs)}</b>
-              {o.gold_per_div_profit ? <small>{compact(o.gold_per_div_profit)} per div profit</small> : null}</div>
+            <div className="m-gold" title={GOLD_HELP}><span>Gold fee</span><b><Gold v={o.gold} unknown={o.gold_unknown_legs} size={20} /></b>
+              {o.gold_per_div_profit ? <small className="amt"><Gold v={o.gold_per_div_profit} size={14} /> per<Icon cur={cur} id="divine" size={14} />profit</small> : null}</div>
             <button className="m-btn primary full" onClick={() => logTrade({ opp: o, oppKey: o.key, cur })}>+ Log a trade on this route</button>
           </div>
 
@@ -192,12 +191,12 @@ export function MOppSheet({ oppKey, onClose, logTrade }: { oppKey: string; onClo
             <div className="m-card m-kv">
               <div><span>Edge at market rates</span><b>{pct(o.theoretical_edge, 1)}</b></div>
               <div><span>After estimated spreads</span><b>{pct(o.cost_adjusted_edge, 1)}</b></div>
-              <div><span>Gross profit</span><b>{fmt(o.gross_profit_div, 2)} div</b></div>
-              <div><span>Costs (spread, impact, rounding)</span><b>−{fmt(o.gross_profit_div - o.net_profit_div, 2)} div</b></div>
-              <div className="total"><span>Net profit</span><b>{fmt(o.net_profit_div, 2)} div</b></div>
-              <div><span>At {fmt(o.target_units, 0)} {startName}</span><b>{fmt(o.target_net_profit_div, 2)} div · {pct(o.target_net_roi, 1)}</b></div>
-              <div><span>Profitable up to</span><b>{fmt(o.max_profitable_units, 0)} {startName}</b></div>
-              <div><span>Gold fees{o.gold_cost_ex ? ' (subtracted)' : ' (not subtracted)'}</span><b>{goldText(o.gold, o.gold_unknown_legs)}</b></div>
+              <div><span>Gross profit</span><b><Amt cur={cur} id="divine" v={o.gross_profit_div} d={2} size={16} /></b></div>
+              <div><span>Costs (spread, impact, rounding)</span><b className="amt">−<Amt cur={cur} id="divine" v={o.gross_profit_div - o.net_profit_div} d={2} size={16} /></b></div>
+              <div className="total"><span>Net profit</span><b><Amt cur={cur} id="divine" v={o.net_profit_div} d={2} size={16} /></b></div>
+              <div><span className="amt">At <Amt cur={cur} id={o.start} v={o.target_units} d={0} size={16} /></span><b className="amt"><Amt cur={cur} id="divine" v={o.target_net_profit_div} d={2} size={16} /> · {pct(o.target_net_roi, 1)}</b></div>
+              <div><span>Profitable up to</span><b><Amt cur={cur} id={o.start} v={o.max_profitable_units} d={0} size={16} /></b></div>
+              <div><span>Gold fees{o.gold_cost_ex ? ' (subtracted)' : ' (not subtracted)'}</span><b><Gold v={o.gold} unknown={o.gold_unknown_legs} size={16} /></b></div>
             </div>
             <p className="m-note">{GOLD_HELP}</p>
           </Section>

@@ -5,7 +5,7 @@ import { STATIC } from '../staticApi'
 import { useData, useEscape, usePersisted } from '../useData'
 import { Plot } from '../components/Plot'
 import { Table, type Column } from '../components/Table'
-import { Bar, Card, CurName, ErrorBox, Flag, Kpi, Loading, Ratio, RouteView, StatusBadge, TierBadge, confTone } from '../components/ui'
+import { Amt, Bar, Card, CurName, ErrorBox, Flag, Gold, Icon, Kpi, Loading, Ratio, RouteView, StatusBadge, TierBadge, confTone } from '../components/ui'
 
 export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; openOpp: (key: string) => void; logTrade: (d: TradeDraft) => void }) {
   // filters persist across tab switches and reloads; ROI/confidence/steps/gold/start are shared with the mobile view
@@ -118,9 +118,9 @@ function LegTable({ legs, cur }: { legs: Leg[]; cur: CurrencyMap }) {
           <td className="r num">{pct(l.impact, 2)}</td>
           <td className="r num"><Ratio cur={cur} frm={l.frm} to={l.to} rate={l.r_eff} /></td>
           <td className="r muted">{l.change > 0 ? <span className="qc"><b>{fmt(l.change, 0)}</b><CurName cur={cur} id={l.frm} /></span> : ''}</td>
-          <td className="r muted num">{compact(l.pair_value_ex)} ex</td>
+          <td className="r muted num"><span className="amt">{compact(l.pair_value_ex)}<Icon cur={cur} id="exalted" size={16} /></span></td>
           <td className="r muted num">{minutes(l.minutes)}</td>
-          <td className="r muted num">{l.gold == null ? '?' : compact(l.gold)}</td>
+          <td className="r muted num">{l.gold == null ? '?' : <Gold v={l.gold} size={16} />}</td>
         </tr>))}
       </tbody>
     </table>
@@ -150,13 +150,13 @@ export function OpportunityDetail({ oppKey, onClose, logTrade }: { oppKey: strin
               {o.flags.map(f => <Flag key={f} f={f} />)}
             </div>
             <div className="kpis">
-              <Kpi label="Investment" value={`${fmt(o.invested_units, 0)} ${startName}`} sub={`≈ ${fmt(o.invested_div, 2)} div (optimal size)`} />
-              <Kpi label="Expected return" value={`${fmt(o.expected_return_units, 2)} ${startName}`} sub="incl. change kept" />
-              <Kpi label="Net profit" value={`${fmt(o.net_profit_div, 3)} div`} tone={o.net_profit_div > 0 ? 'good' : 'bad'} sub={`${pct(o.net_roi, 2)} ROI`} />
+              <Kpi label="Investment" value={<Amt cur={cur} id={o.start} v={o.invested_units} d={0} size={22} />} sub={<span className="amt">≈ {fmt(o.invested_div, 2)}<Icon cur={cur} id="divine" size={15} /> (optimal size)</span>} />
+              <Kpi label="Expected return" value={<Amt cur={cur} id={o.start} v={o.expected_return_units} size={22} />} sub="incl. change kept" />
+              <Kpi label="Net profit" value={<Amt cur={cur} id="divine" v={o.net_profit_div} d={3} size={22} />} tone={o.net_profit_div > 0 ? 'good' : 'bad'} sub={`${pct(o.net_roi, 2)} ROI`} />
               <Kpi label="Confidence" value={fmt(o.confidence, 0)} tone={confTone(o.confidence)} sub={`liquidity ${fmt(o.liquidity_score, 0)}`} />
               <Kpi label="Time" value={minutes(o.minutes)} sub={`${o.n_steps} trades`} />
-              <Kpi label="Gold fee" value={<span title={GOLD_HELP}>{goldText(o.gold, o.gold_unknown_legs)}</span>}
-                sub={o.gold_per_div_profit ? `${compact(o.gold_per_div_profit)} gold per div profit` : 'paid when placing orders'} />
+              <Kpi label="Gold fee" value={<span title={GOLD_HELP}><Gold v={o.gold} unknown={o.gold_unknown_legs} size={22} /></span>}
+                sub={o.gold_per_div_profit ? <span className="amt"><Gold v={o.gold_per_div_profit} size={15} /> per<Icon cur={cur} id="divine" size={15} />profit</span> : 'paid when placing orders'} />
             </div>
 
             <Card title="Step-by-step execution (at optimal size)"><div className="table-wrap"><LegTable legs={o.legs ?? []} cur={cur} /></div></Card>
@@ -166,15 +166,15 @@ export function OpportunityDetail({ oppKey, onClose, logTrade }: { oppKey: strin
                 <table className="grid compact calc"><tbody>
                   <tr><td>Theoretical edge (pure VWAP, no costs)</td><td className="r">{pct(o.theoretical_edge, 2)}</td></tr>
                   <tr><td>Edge after estimated spreads</td><td className="r">{pct(o.cost_adjusted_edge, 2)}</td></tr>
-                  <tr><td>Gross profit at this size</td><td className="r">{fmt(o.gross_profit_div, 3)} div</td></tr>
-                  <tr><td>− spreads, market impact, whole-item rounding</td><td className="r">{fmt(o.gross_profit_div - o.net_profit_div, 3)} div</td></tr>
-                  <tr className="total"><td>Net profit</td><td className="r">{fmt(o.net_profit_div, 3)} div ({fmt(o.net_profit_ex, 1)} ex)</td></tr>
+                  <tr><td>Gross profit at this size</td><td className="r"><Amt cur={cur} id="divine" v={o.gross_profit_div} d={3} size={16} /></td></tr>
+                  <tr><td>− spreads, market impact, whole-item rounding</td><td className="r"><Amt cur={cur} id="divine" v={o.gross_profit_div - o.net_profit_div} d={3} size={16} /></td></tr>
+                  <tr className="total"><td>Net profit</td><td className="r"><span className="amt"><Amt cur={cur} id="divine" v={o.net_profit_div} d={3} size={16} /><span className="muted">·</span><Amt cur={cur} id="exalted" v={o.net_profit_ex} d={1} size={16} /></span></td></tr>
                   <tr><td>Structural share of edge</td><td className="r">{pct(o.structural_share, 0)}</td></tr>
                   <tr><td>Item-specific edge after spreads</td><td className="r">{pct(o.idiosyncratic_edge, 2)}</td></tr>
-                  <tr><td>At target size ({fmt(o.target_units, 0)} {startName})</td><td className="r">{fmt(o.target_net_profit_div, 3)} div · {pct(o.target_net_roi, 2)}</td></tr>
+                  <tr><td><span className="amt">At target size (<Amt cur={cur} id={o.start} v={o.target_units} d={0} size={16} />)</span></td><td className="r"><span className="amt"><Amt cur={cur} id="divine" v={o.target_net_profit_div} d={3} size={16} /> · {pct(o.target_net_roi, 2)}</span></td></tr>
                   <tr><td>Min / max profitable / capacity</td><td className="r">{fmt(o.min_units, 0)} / {fmt(o.max_profitable_units, 0)} / {fmt(o.capacity_units, 0)} {startName}</td></tr>
                   <tr title={GOLD_HELP}><td>Currency Exchange gold fees{o.gold_cost_ex ? ' (priced, subtracted above)' : ' (not subtracted)'}</td>
-                    <td className="r">{goldText(o.gold, o.gold_unknown_legs)}{o.target_gold != null && o.target_units !== o.invested_units ? <span className="muted"> · {goldText(o.target_gold)} at target</span> : null}</td></tr>
+                    <td className="r"><span className="amt"><Gold v={o.gold} unknown={o.gold_unknown_legs} size={16} />{o.target_gold != null && o.target_units !== o.invested_units ? <span className="muted amt"> · <Gold v={o.target_gold} size={16} /> at target</span> : null}</span></td></tr>
                 </tbody></table>
               </Card>
               <Card title="Confidence breakdown">
@@ -209,7 +209,7 @@ export function OpportunityDetail({ oppKey, onClose, logTrade }: { oppKey: strin
             {data.variants.length > 0 && (
               <Card title={`Other routes exploiting the same mispricing (${data.variants.length})`}>
                 <table className="grid compact"><tbody>{data.variants.map((v: Json) => (
-                  <tr key={v.key}><td><RouteView cur={cur} route={v.route} /></td><td className="r">{pct(v.net_roi)}</td><td className="r">{fmt(v.net_profit_div, 2)} div</td></tr>))}
+                  <tr key={v.key}><td><RouteView cur={cur} route={v.route} /></td><td className="r">{pct(v.net_roi)}</td><td className="r"><Amt cur={cur} id="divine" v={v.net_profit_div} size={16} /></td></tr>))}
                 </tbody></table>
               </Card>
             )}

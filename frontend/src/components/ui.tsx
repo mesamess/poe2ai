@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { CurrencyMap } from '../api'
-import { FLAG_HELP, TIER_LABEL, fmtRatio } from '../format'
+import { FLAG_HELP, TIER_LABEL, fmt, fmtRatio, goldText } from '../format'
 
 export const Icon = ({ cur, id, size = 18 }: { cur: CurrencyMap; id: string; size?: number }) =>
   cur[id]?.icon ? <img src={cur[id]!.icon!} alt="" width={size} height={size} className="icon" loading="lazy" /> : null
@@ -64,3 +64,11 @@ export function Ratio({ cur, frm, to, rate, size = 16 }: { cur: CurrencyMap; frm
 /** The in-game gold coins (PoE2 art, via poe2db), bundled with the site. */
 export const GoldIcon = ({ size = 18 }: { size?: number }) =>
   <img src={`${import.meta.env.BASE_URL}gold.webp`} alt="gold" title="gold" width={size} height={size} className="icon" />
+
+/** An amount with its currency icon after it, e.g. "12.5 [Divine]"; hover shows the name. */
+export const Amt = ({ cur, id, v, d = 2, size = 18 }: { cur: CurrencyMap; id: string; v: number | null | undefined; d?: number; size?: number }) =>
+  <span className="amt" title={v == null ? undefined : `${fmt(v, d)} ${cur[id]?.name ?? id}`}>{v == null ? '—' : fmt(v, d)}<Icon cur={cur} id={id} size={size} /></span>
+
+/** A gold amount ("1.2M" + coins); a trailing "+" when some steps have no known fee. */
+export const Gold = ({ v, unknown, size = 18 }: { v: number | null | undefined; unknown?: number; size?: number }) =>
+  v == null ? <span>—</span> : <span className="amt" title={`${Math.round(v).toLocaleString()} gold${unknown ? ` plus ${unknown} step(s) with no known fee` : ''}`}>{goldText(v, unknown).replace(' gold', '')}<GoldIcon size={size} /></span>
