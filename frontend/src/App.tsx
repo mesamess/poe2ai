@@ -105,11 +105,17 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
   )
 }
 
-/** Site title: "Arbitrage Intelligence" (gold); clicking it goes to Overview. */
+/** Site title: "AI" by default; hovering (or clicking/tapping) unwinds it to "Arbitrage Intelligence" until the pointer leaves. */
 function Brand({ onClick }: { onClick: () => void }) {
+  const [full, setFull] = useState(false)
   return (
-    <a className="brand" href="#Overview" aria-label="Arbitrage Intelligence: go to Overview"
-      onClick={e => { e.preventDefault(); onClick() }}><span>Arbitrage Intelligence</span></a>
+    <a className={`brand${full ? ' full' : ''}`} href="#Overview" aria-label="Arbitrage Intelligence: go to Overview"
+      onMouseEnter={() => setFull(true)} onMouseLeave={() => setFull(false)} onBlur={() => setFull(false)}
+      onClick={e => { e.preventDefault(); setFull(true); onClick() }}>
+      {/* both forms sit in one grid cell: the long one keeps the width, so the tabs never jump */}
+      <span className="brand-short" aria-hidden={full}><span>AI</span></span>
+      <span className="brand-long" aria-hidden={!full}><span>Arbitrage Intelligence</span></span>
+    </a>
   )
 }
 

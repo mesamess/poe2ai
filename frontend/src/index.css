@@ -121,8 +121,15 @@ tr.draft-row td { opacity: .8; }
 .mini-seg button.on { color: var(--accent); border-color: var(--accent); }
 .live-timer { color: var(--warn); font-variant-numeric: tabular-nums; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-/* site title: "Arbitrage Intelligence" in the accent colour */
-.brand:hover { opacity: .85; }
+/* site title: "AI", unwinding from the centre to "Arbitrage Intelligence" on hover/click */
+.brand { display: inline-grid; }
+.brand:hover { opacity: 1; }
+.brand > span { grid-area: 1 / 1; justify-self: center; }
+.brand > span > span { color: var(--accent); }
+.brand .brand-short { transition: opacity .2s ease; }
+.brand .brand-long { clip-path: inset(0 50% 0 50%); opacity: 0; transition: clip-path .45s ease, opacity .2s ease; }
+.brand.full .brand-short { opacity: 0; }
+.brand.full .brand-long { clip-path: inset(0 0 0 0); opacity: 1; }
 /* Journal "Realized profit": large figure that fills the box */
 .kpi-big { font-size: 34px; line-height: 1.15; gap: 8px; margin-top: 6px; }
 .kpi-big .kpi-name { font-size: 20px; }
