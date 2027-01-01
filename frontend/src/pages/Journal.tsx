@@ -30,7 +30,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
   const cur = watch.data?.currencies ?? trades.data?.currencies ?? {}
   return (
     <div className="stack">
-      <div className="kpis">
+      <div className="kpis journal-kpis">
         <Kpi label="Finished trades" value={<span className="kpi-split-row"><span className="kpi-big">{s?.n ?? 0}</span>
           {avgMinutes != null && <span className="kpi-side" title="Average time from start to finish of your finished trades">
             <b>{minutes(avgMinutes)}</b><small>avg time / trade</small></span>}</span>}

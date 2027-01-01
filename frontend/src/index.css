@@ -180,5 +180,7 @@ nav button { white-space: nowrap; }
 .kpi-split-row { flex-wrap: wrap; }
 .kpi-split-row > .kpi-big { flex-wrap: nowrap; white-space: nowrap; }
 .kpi-split-row > .kpi-side { margin-left: auto; }
-/* Journal "Realized profit" is two boxes wide, so the best trade fits on its right */
-@media (min-width: 560px) { .kpis > .kpi:has(.kpi-name) { grid-column: span 2; } }
+/* Journal boxes: one flexible row; "Realized profit" a little wider so the best trade fits on its right */
+.kpis.journal-kpis { display: flex; flex-wrap: wrap; }
+.kpis.journal-kpis > * { flex: 1 1 170px; min-width: 0; }
+.kpis.journal-kpis > .kpi:has(.kpi-name) { flex: 1.4 1 280px; }
