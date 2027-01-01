@@ -54,7 +54,9 @@ class TradeIn(BaseModel):
     description: str | None = None
     opportunity_key: str | None = None
     notes: str | None = None
-    status: Literal["open", "closed"] = "closed"
+    # draft: autosaved from the log-trade window before the user chose "in progress" or "finished"; not validated,
+    # and left out of every statistic until it is saved properly
+    status: Literal["draft", "open", "closed"] = "closed"
     started_at: float | None = None          # unix seconds
     finished_at: float | None = None
     route: list[str] | None = None
@@ -459,7 +461,7 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
         if t.legs:
             legs = [leg.model_dump() for leg in t.legs]
             for a, b in zip(legs, legs[1:]):
-                if a["get_currency"] != b["give_currency"]:
+                if t.status != "draft" and a["get_currency"] != b["give_currency"]:
                     raise HTTPException(422, f"Step sequence broken: received {a['get_currency']}, then gave {b['give_currency']}")
             if t.status == "closed" and not all(journal.leg_done(leg) for leg in legs):
                 raise HTTPException(422, "Fill in every step's quantities, or save the trade as still in progress")
@@ -473,7 +475,8 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
                     leg.pop(k, None)
         elif not (t.currency and t.amount_in and t.amount_out is not None):
             raise HTTPException(422, "Give either steps, or currency + amount in + amount out")
-        if existing is None and t.status == "open" and not vals.get("started_at"):
+        was_draft = existing is not None and existing.get("status") == "draft"
+        if (existing is None or was_draft) and t.status == "open" and not vals.get("started_at"):
             vals["started_at"] = time.time()          # started now, so the duration is known when it's finished
         if t.status == "closed" and not vals.get("finished_at"):
             vals["finished_at"] = time.time()
@@ -486,7 +489,7 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
         else:
             tid = existing["id"]
             repo.update_trade(tid, legs=legs_out, **vals)
-        if vals.get("started_at"):
+        if vals.get("started_at") and t.status != "draft":
             repo.link_game_events(tid, vals["started_at"] - 60, (vals.get("finished_at") or time.time()) + 60)
         return {"id": tid, **_clean(_trade_out(repo.trades(tid)[0]))}
 
@@ -494,17 +497,19 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
     def get_trades() -> dict[str, Any]:
         fees = repo.gold_fees()
         rows = [_trade_out(t, fees) for t in repo.trades()]
-        closed = [r for r in rows if r.get("status") != "open" and r["profit"] is not None]
+        real = [r for r in rows if r.get("status") != "draft"]          # drafts don't count anywhere
+        closed = [r for r in real if r.get("status") != "open" and r["profit"] is not None]
         slips = [r["vs_expected"] for r in closed if r["vs_expected"] is not None]
         return _clean({"items": rows, "summary": {
             "n": len(closed), "open": sum(1 for r in rows if r.get("status") == "open"),
+            "drafts": sum(1 for r in rows if r.get("status") == "draft"),
             "realized_profit_div": sum(r["profit_div"] or 0 for r in closed),
             "win_rate": (sum(1 for r in closed if r["profit"] > 0) / len(closed)) if closed else None,
             "avg_vs_expected": (sum(slips) / len(slips)) if slips else None,
-            "gold_spent": sum(r["gold"] or 0 for r in rows),          # every filled-in step, open trades included
-            "gold_unknown_legs": sum(r["gold_unknown_legs"] or 0 for r in rows),
+            "gold_spent": sum(r["gold"] or 0 for r in real),          # every filled-in step, open trades included
+            "gold_unknown_legs": sum(r["gold_unknown_legs"] or 0 for r in real),
             "has_gold_fees": bool(fees),
-            "calibration": journal.calibration(rows, cfg.model),
+            "calibration": journal.calibration(real, cfg.model),
         }})
 
     @app.post("/api/trades")

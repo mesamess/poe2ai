@@ -1,22 +1,25 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import type { CurrencyMap, Json, Leg, Opportunity, TradeDraft } from '../api'
 import { FLAG_HELP, GOLD_HELP, ago, compact, fmt, goldText, minutes, name, pct } from '../format'
-import { useData, useEscape } from '../useData'
+import { useData, useEscape, usePersisted } from '../useData'
 import { STATIC } from '../staticApi'
 import { Plot } from '../components/Plot'
 import { Table, type Column } from '../components/Table'
 import { Bar, Card, CurName, ErrorBox, Flag, Kpi, Loading, Ratio, RouteView, StatusBadge, TierBadge, confTone } from '../components/ui'
 
 export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; openOpp: (key: string) => void; logTrade: (d: TradeDraft) => void }) {
-  const [tier, setTier] = useState('')
-  const [status, setStatus] = useState('')
-  const [start, setStart] = useState('')
-  const [minRoi, setMinRoi] = useState('')
-  const [minConf, setMinConf] = useState('')
-  const [maxSteps, setMaxSteps] = useState('')
-  const [primary, setPrimary] = useState(true)
-  const [theo, setTheo] = useState(false)
-  const [maxGold, setMaxGold] = useState('')
+  // filters persist across tab switches and reloads; ROI/confidence/steps/gold/start are shared with the mobile view
+  const [tier, setTier] = usePersisted('opp.desktop.tier', '')
+  const [status, setStatus] = usePersisted('opp.desktop.status', '')
+  const [start, setStart] = usePersisted('opp.start', '')
+  const [minRoi, setMinRoi] = usePersisted('opp.minRoi', '')
+  const [minConf, setMinConf] = usePersisted('opp.minConf', '')
+  const [maxSteps, setMaxSteps] = usePersisted('opp.maxSteps', '')
+  const [primary, setPrimary] = usePersisted('opp.desktop.primary', true)
+  const [theo, setTheo] = usePersisted('opp.desktop.theo', false)
+  const [maxGold, setMaxGold] = usePersisted('opp.maxGold', '')
+  const anyFilter = !!(tier || status || start || minRoi || minConf || maxSteps || maxGold || !primary || theo)
+  const clearFilters = () => { setTier(''); setStatus(''); setStart(''); setMinRoi(''); setMinConf(''); setMaxSteps(''); setMaxGold(''); setPrimary(true); setTheo(false) }
   const q = new URLSearchParams()
   if (tier) q.set('tier', tier)
   if (status) q.set('status', status)
@@ -77,6 +80,7 @@ export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; op
           <input placeholder="max gold (k)" title="Hide routes whose Currency Exchange gold fee is above this many thousand gold" value={maxGold} onChange={e => setMaxGold(e.target.value)} size={10} />
           <label><input type="checkbox" checked={primary} onChange={e => setPrimary(e.target.checked)} /> best route per family</label>
           <label><input type="checkbox" checked={theo} onChange={e => setTheo(e.target.checked)} /> include theoretical</label>
+          {anyFilter && <button className="link" onClick={clearFilters}>clear filters</button>}
           {loading && <span className="muted">updating…</span>}
         </div>
         <ErrorBox error={error} />

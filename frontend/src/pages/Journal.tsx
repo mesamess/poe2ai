@@ -15,7 +15,8 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
   return (
     <div className="stack">
       <div className="kpis">
-        <Kpi label="Finished trades" value={s?.n ?? 0} sub={s?.open ? `${s.open} in progress` : undefined} />
+        <Kpi label="Finished trades" value={s?.n ?? 0}
+          sub={[s?.open ? `${s.open} in progress` : '', s?.drafts ? `${s.drafts} draft${s.drafts > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || undefined} />
         <Kpi label="Realized profit" value={`${fmt(s?.realized_profit_div, 2)} div`} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'} />
         <Kpi label="Win rate" value={pct(s?.win_rate, 0)} />
         <Kpi label="Gold spent" value={<span title={GOLD_HELP}>{s?.has_gold_fees === false ? '—' : goldText(s?.gold_spent ?? 0, s?.gold_unknown_legs)}</span>}
@@ -39,10 +40,11 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
             const route: string[] | null = t.route ?? (t.legs?.length ? [t.legs[0].give_currency, ...t.legs.map((l: Json) => l.get_currency)] : null)
             return (
               <Fragment key={t.id}>
-                <tr className="clickable" onClick={() => setOpen(open === t.id ? null : t.id)}>
+                <tr className={`clickable${t.status === 'draft' ? ' draft-row' : ''}`} onClick={() => setOpen(open === t.id ? null : t.id)}>
                   <td className="muted">{new Date(t.finished_at ?? t.started_at ?? t.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
                   <td>{route ? <RouteView cur={cur} route={route} compact /> : (t.description ?? '—')}</td>
-                  <td>{t.status === 'open' && <span className="badge open">in progress</span>}</td>
+                  <td>{t.status === 'open' && <span className="badge open">in progress</span>}
+                    {t.status === 'draft' && <span className="badge draft" title="Autosaved from the log-trade window; not counted in any statistic until you save it">draft</span>}</td>
                   <td className="r">{fmt(t.amount_in, 2)} <span className="muted">{name(cur, t.currency)}</span></td>
                   <td className="r">{t.amount_out != null ? fmt(t.amount_out, 2) : '—'}</td>
                   <td className={`r ${t.profit == null ? '' : t.profit >= 0 ? 'good' : 'bad'}`}>{t.profit != null ? fmt(t.profit, 2) : ''}
@@ -53,8 +55,8 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                     {t.gold ? goldText(t.gold, t.gold_unknown_legs).replace(' gold', '') : t.legs?.length ? '—' : ''}</td>
                   <td className="r muted">{t.duration_minutes ? minutes(t.duration_minutes) : ''}</td>
                   <td onClick={e => e.stopPropagation()} className="nowrap">
-                    <button className="link" onClick={() => logTrade({ trade: t, cur })}>{t.status === 'open' ? 'finish' : 'edit'}</button>{' · '}
-                    <button className="link" onClick={async () => { if (confirm('Delete this trade from the journal?')) { await api.del(`/api/trades/${t.id}`); trades.reload() } }}>delete</button>
+                    <button className="link" onClick={() => logTrade({ trade: t, cur })}>{t.status === 'open' ? 'finish' : t.status === 'draft' ? 'continue' : 'edit'}</button>{' · '}
+                    <button className="link" onClick={async () => { if (confirm(t.status === 'draft' ? 'Discard this draft?' : 'Delete this trade from the journal?')) { await api.del(`/api/trades/${t.id}`); trades.reload() } }}>delete</button>
                   </td>
                 </tr>
                 {open === t.id && (

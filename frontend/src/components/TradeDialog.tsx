@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type CurrencyMap, type Json, type Opportunity, type TradeDraft } from '../api'
 import { fmt, hm, name, pct } from '../format'
 import { useEscape } from '../useData'
@@ -45,7 +45,6 @@ function stepsFrom(draft: TradeDraft, opp?: Opportunity): Step[] {
 
 export function TradeDialog({ draft, currencies, onClose, onSaved }:
   { draft: TradeDraft; currencies: CurrencyMap; onClose: () => void; onSaved: () => void }) {
-  useEscape(onClose)
   const [opp, setOpp] = useState<Opportunity | undefined>(draft.opp)
   const [extraCur, setExtraCur] = useState<CurrencyMap>(draft.cur ?? {})
   const cur = useMemo(() => ({ ...currencies, ...extraCur }), [currencies, extraCur])
@@ -112,28 +111,99 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
   const profit = amountIn && amountOut != null ? amountOut - amountIn : null
   const planIn = opp?.invested_units, planOut = opp?.expected_return_units
 
+  type Status = 'draft' | 'open' | 'closed'
+  const body = (status: Status) => ({
+    status, opportunity_key: oppKey ?? null, route: opp?.route ?? t?.route ?? null, notes: notes || null,
+    description: t?.description ?? null,
+    started_at: fromLocalInput(started), finished_at: status === 'closed' ? (fromLocalInput(finished) ?? Date.now() / 1000) : null,
+    legs: steps.map(s => ({ give_currency: s.give_currency, get_currency: s.get_currency,
+      give_qty: num(s.give_qty), get_qty: num(s.get_qty), expected_get_qty: s.plan_get ?? null })),
+  })
+
+  // ---- drafts: a new trade (or one that is already a draft) is autosaved while you type, and again when the
+  // window is closed, the app tab changes or the page is left, so nothing typed is lost. Drafts are kept apart
+  // from real trades (no statistics) until saved as "in progress" or "finished".
+  const draftable = !t || t.status === 'draft'
+  const draftId = useRef<number | null>(t?.status === 'draft' ? t.id : null)
+  const done = useRef(false)                        // saved properly or discarded: stop autosaving
+  const chain = useRef<Promise<unknown>>(Promise.resolve())
+  const [draftState, setDraftState] = useState<'' | 'saving' | 'saved' | 'error'>(t?.status === 'draft' ? 'saved' : '')
+  const hasContent = steps.some(s => s.give_qty.trim() || s.get_qty.trim()) || notes.trim() !== ''
+  const dirty = useRef(false)
+  const latest = useRef({ body: body('draft'), hasContent })
+  latest.current = { body: body('draft'), hasContent }
+
+  const saveDraft = useCallback(() => {
+    chain.current = chain.current.then(async () => {
+      if (done.current || !draftable || !latest.current.hasContent || !dirty.current) return
+      dirty.current = false
+      setDraftState('saving')
+      try {
+        if (draftId.current) await api.put(`/api/trades/${draftId.current}`, latest.current.body)
+        else draftId.current = (await api.post<Json>('/api/trades', latest.current.body)).id
+        setDraftState('saved')
+      } catch { dirty.current = true; setDraftState('error') }
+    })
+    return chain.current
+  }, [draftable])
+
+  const first = useRef(true)
+  useEffect(() => {                                  // debounce: save 1 s after the last change
+    if (first.current) { first.current = false; return }
+    if (!draftable) return
+    dirty.current = true
+    const timer = setTimeout(saveDraft, 1000)
+    return () => clearTimeout(timer)
+  }, [steps, notes, started, finished]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {                                  // leaving or reloading the page: last-chance save
+    const flush = () => {
+      if (done.current || !draftable || !dirty.current || !latest.current.hasContent) return
+      const id = draftId.current
+      fetch(id ? `/api/trades/${id}` : '/api/trades', { method: id ? 'PUT' : 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(latest.current.body) }).catch(() => {})
+      dirty.current = false
+    }
+    window.addEventListener('pagehide', flush)
+    return () => { window.removeEventListener('pagehide', flush); flush() }   // unmount (e.g. the app tab changed)
+  }, [draftable])
+
+  const close = useCallback(async () => {
+    if (draftable && !done.current) {
+      await saveDraft()
+      if (draftId.current) onSaved()                 // refresh the journal so the draft shows up
+    }
+    done.current = true
+    onClose()
+  }, [draftable, saveDraft, onSaved, onClose])
+  useEscape(close)
+
+  const discard = async () => {
+    if (!confirm('Discard this draft? What you typed will be deleted.')) return
+    done.current = true
+    await chain.current
+    if (draftId.current) { await api.del(`/api/trades/${draftId.current}`).catch(() => {}); onSaved() }
+    onClose()
+  }
+
   const save = async (status: 'open' | 'closed') => {
     setSaving(true); setErr(null)
-    const body = {
-      status, opportunity_key: oppKey ?? null, route: opp?.route ?? t?.route ?? null, notes: notes || null,
-      description: t?.description ?? null,
-      started_at: fromLocalInput(started), finished_at: status === 'closed' ? (fromLocalInput(finished) ?? Date.now() / 1000) : null,
-      legs: steps.map(s => ({ give_currency: s.give_currency, get_currency: s.get_currency,
-        give_qty: num(s.give_qty), get_qty: num(s.get_qty), expected_get_qty: s.plan_get ?? null })),
-    }
+    done.current = true                              // no autosave may overwrite the final save
+    await chain.current
+    const id = t?.id ?? draftId.current
     try {
-      if (t) await api.put(`/api/trades/${t.id}`, body); else await api.post('/api/trades', body)
+      if (id) await api.put(`/api/trades/${id}`, body(status)); else await api.post('/api/trades', body(status))
       onSaved(); onClose()
-    } catch (e) { setErr((e as Error).message) } finally { setSaving(false) }
+    } catch (e) { done.current = false; setErr((e as Error).message) } finally { setSaving(false) }
   }
 
   const route = opp?.route ?? t?.route
   const freeForm = !route
   const sug = game?.suggestion
   return (
-    <div className="modal-back" onClick={onClose}>
+    <div className="modal-back" onClick={close}>
       <div className="modal" onClick={e => e.stopPropagation()}>
-        <header className="drawer-h"><h2>{t ? (t.status === 'open' ? 'Finish trade' : 'Edit trade') : 'Log a trade'}</h2><button onClick={onClose}>✕</button></header>
+        <header className="drawer-h"><h2>{t ? (t.status === 'open' ? 'Finish trade' : t.status === 'draft' ? 'Continue draft' : 'Edit trade') : 'Log a trade'}</h2><button onClick={close}>✕</button></header>
         {route && <div className="pad-b"><RouteView cur={cur} route={route} /></div>}
         <p className="muted small">Type what you actually gave and received at each step. Grey numbers are the tool's plan
           {planIn ? ` (${fmt(planIn, 0)} ${name(cur, start)} in → ${fmt(planOut, 1)} out)` : ''}; they are hints, not values.
@@ -188,6 +258,9 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
         <textarea placeholder="notes (optional)" value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="notes" />
         <ErrorBox error={err} />
         <div className="row gap end">
+          {draftable && <span className="muted small draft-state" title="Closing this window keeps a draft in the Journal; nothing typed is lost">
+            {draftState === 'saving' ? 'saving draft…' : draftState === 'saved' ? 'draft saved' : draftState === 'error' ? 'draft not saved (server unreachable)' : hasContent ? '' : 'autosaves as a draft once you type'}</span>}
+          {draftable && draftId.current != null && <button className="link" onClick={discard}>discard draft</button>}
           <button onClick={() => save('open')} disabled={saving || !num(steps[0]?.give_qty ?? '')}
             title="Save what you've done so far and finish it later (e.g. an order that hasn't filled yet)">Save as in progress</button>
           <button className="primary" onClick={() => save('closed')} disabled={saving || !allDone}>Save finished trade</button>

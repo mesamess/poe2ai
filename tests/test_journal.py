@@ -136,3 +136,19 @@ def test_repo_stores_mixed_priced_and_unpriced_steps(tmp_path):
     tid = ctx.repo.add_trade(legs=legs, currency="divine", amount_in=1, status="open")
     got = ctx.repo.trades(tid)[0]["legs"]
     assert [leg["market_rate"] for leg in got] == [21.0, None] and [leg["idx"] for leg in got] == [0, 1]
+
+
+def test_api_draft_is_unvalidated_and_excluded_until_saved(tmp_path):
+    cfg = AppConfig(database_url=f"sqlite:///{tmp_path / 't.db'}", cache_dir=str(tmp_path / "c"), log_file=None)
+    with TestClient(create_app(build_context(cfg), start_scanner=False)) as c:
+        half = [{"give_currency": "divine", "give_qty": 10, "get_currency": "chaos", "get_qty": 200},
+                {"give_currency": "", "get_currency": ""}]                 # mid-edit: chain not filled in yet
+        d = c.post("/api/trades", json={"status": "draft", "legs": half}).json()
+        assert d["status"] == "draft" and d["started_at"] is None
+        s = c.get("/api/trades").json()["summary"]
+        assert s["drafts"] == 1 and s["open"] == 0 and s["n"] == 0 and s["gold_spent"] == 0
+        done = [half[0], {"give_currency": "chaos", "give_qty": 200, "get_currency": "divine", "get_qty": 11}]
+        t = c.put(f"/api/trades/{d['id']}", json={"status": "open", "legs": done}).json()
+        assert t["status"] == "open" and t["started_at"] is not None       # becomes a real trade, start time set now
+        s = c.get("/api/trades").json()["summary"]
+        assert s["drafts"] == 0 and s["open"] == 1

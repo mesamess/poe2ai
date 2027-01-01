@@ -109,3 +109,7 @@ td.num { white-space: nowrap; }
 /* in-game style ratio "1.60 [icon] : 1 [icon]" */
 .ratio { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ratio .icon { margin: 0 1px; }
+
+.draft-state { margin-right: auto; }
+.badge.draft { border-color: var(--muted); color: var(--muted); border-style: dashed; }
+tr.draft-row td { opacity: .8; }

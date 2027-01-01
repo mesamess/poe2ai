@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import type { CurrencyMap, Json, Leg, Opportunity } from '../api'
 import { FLAG_HELP, GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct, signedPct } from '../format'
-import { useData } from '../useData'
+import { useData, usePersisted } from '../useData'
 import { Plot } from '../components/Plot'
 import { Bar, ErrorBox, Icon, Loading, Ratio, confTone } from '../components/ui'
 import { M_PLOT_CONFIG, OppCard, RouteChain, Section, Segmented, Sheet, Stat, Tier, mPlotLayout } from './parts'
@@ -76,14 +76,15 @@ const SORTS: Record<SortKey, ((o: Opportunity) => number) | null> = {
 }
 
 export function MOpps({ epoch, openOpp }: { epoch?: number; openOpp: (k: string) => void }) {
-  const [start, setStart] = useState<'' | 'divine' | 'exalted' | 'chaos'>('')
-  const [tier, setTier] = useState<'' | 'high_confidence' | 'theo'>('')
-  const [sort, setSort] = useState<SortKey>('best')
+  // persisted like the desktop filters (and sharing their keys where the meaning is the same)
+  const [start, setStart] = usePersisted<'' | 'divine' | 'exalted' | 'chaos'>('opp.start', '')
+  const [tier, setTier] = usePersisted<'' | 'high_confidence' | 'theo'>('opp.mobile.tier', '')
+  const [sort, setSort] = usePersisted<SortKey>('opp.mobile.sort', 'best')
   // same filters, same units as the desktop list: ROI in %, confidence 0–100, steps, gold in thousands
-  const [minRoi, setMinRoi] = useState('')
-  const [minConf, setMinConf] = useState('')
-  const [maxSteps, setMaxSteps] = useState('')
-  const [maxGold, setMaxGold] = useState('')
+  const [minRoi, setMinRoi] = usePersisted('opp.minRoi', '')
+  const [minConf, setMinConf] = usePersisted('opp.minConf', '')
+  const [maxSteps, setMaxSteps] = usePersisted('opp.maxSteps', '')
+  const [maxGold, setMaxGold] = usePersisted('opp.maxGold', '')
   const [shown, setShown] = useState(25)
   const q = new URLSearchParams({ primary_only: 'true' })
   if (start) q.set('start', start)
@@ -93,8 +94,8 @@ export function MOpps({ epoch, openOpp }: { epoch?: number; openOpp: (k: string)
   if (minConf) q.set('min_confidence', minConf)
   if (maxSteps) q.set('max_steps', maxSteps)
   const { data, error, loading } = useData<Json>(`/api/opportunities?${q}`, 60000, [epoch])
-  const anyFilter = !!(minRoi || minConf || maxSteps || maxGold)
-  const clear = () => { setMinRoi(''); setMinConf(''); setMaxSteps(''); setMaxGold('') }
+  const anyFilter = !!(start || tier || minRoi || minConf || maxSteps || maxGold)
+  const clear = () => { setStart(''); setTier(''); setMinRoi(''); setMinConf(''); setMaxSteps(''); setMaxGold('') }
   const cur: CurrencyMap = data?.currencies ?? {}
   const rows: Opportunity[] = useMemo(() => {
     const all: Opportunity[] = data?.items ?? []
