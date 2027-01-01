@@ -1,0 +1,204 @@
+import { useMemo, useState } from 'react'
+import type { CurrencyMap, Json, Leg, Opportunity, TradeDraft } from '../api'
+import { FLAG_HELP, ago, fmt, fmtSig, minutes, name, pct } from '../format'
+import { useData, useEscape } from '../useData'
+import { Plot } from '../components/Plot'
+import { Table, type Column } from '../components/Table'
+import { Bar, Card, CurName, ErrorBox, Flag, Kpi, Loading, RouteView, StatusBadge, TierBadge, confTone } from '../components/ui'
+
+export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; openOpp: (key: string) => void; logTrade: (d: TradeDraft) => void }) {
+  const [tier, setTier] = useState('')
+  const [status, setStatus] = useState('')
+  const [start, setStart] = useState('')
+  const [minRoi, setMinRoi] = useState('')
+  const [minConf, setMinConf] = useState('')
+  const [maxSteps, setMaxSteps] = useState('')
+  const [primary, setPrimary] = useState(true)
+  const [theo, setTheo] = useState(false)
+  const q = new URLSearchParams()
+  if (tier) q.set('tier', tier)
+  if (status) q.set('status', status)
+  if (start) q.set('start', start)
+  if (minRoi) q.set('min_roi', String(Number(minRoi) / 100))
+  if (minConf) q.set('min_confidence', minConf)
+  if (maxSteps) q.set('max_steps', maxSteps)
+  q.set('primary_only', String(primary))
+  q.set('include_theoretical', String(theo))
+  const { data, error, loading } = useData<Json>(`/api/opportunities?${q}`, 60000, [epoch])
+  const cur: CurrencyMap = data?.currencies ?? {}
+
+  const columns: Column<Opportunity>[] = useMemo(() => [
+    { key: 'log', label: '', title: 'Log a trade you made on this route',
+      render: o => <button className="plus" title="Log a trade on this route" onClick={e => { e.stopPropagation(); logTrade({ oppKey: o.key, cur }) }}>+</button> },
+    { key: 'route', label: 'Trading route', render: o => <RouteView cur={cur} route={o.route} />, value: o => o.key },
+    { key: 'start', label: 'Start / end', render: o => <CurName cur={cur} id={o.start} />, value: o => o.start },
+    { key: 'invest', label: 'Investment', align: 'right', value: o => o.invested_div,
+      render: o => <span title={`${fmt(o.invested_units, 0)} ${name(cur, o.start)}`}>{fmt(o.invested_units, 0)} <span className="muted">({fmt(o.invested_div, 1)} div)</span></span> },
+    { key: 'ret', label: 'Expected return', align: 'right', value: o => o.expected_return_units, render: o => fmt(o.expected_return_units, 1) },
+    { key: 'gross', label: 'Gross div', align: 'right', value: o => o.gross_profit_div, render: o => fmt(o.gross_profit_div, 2) },
+    { key: 'net', label: 'Net div', align: 'right', value: o => o.net_profit_div,
+      render: o => <b className={o.net_profit_div > 0 ? 'good' : 'bad'}>{fmt(o.net_profit_div, 2)}</b> },
+    { key: 'roi', label: 'ROI', align: 'right', value: o => o.net_roi, render: o => pct(o.net_roi) },
+    { key: 'theo', label: 'Theo. edge', align: 'right', value: o => o.theoretical_edge, render: o => <span className="muted">{pct(o.theoretical_edge)}</span>,
+      title: 'Edge at pure VWAP rates, no costs' },
+    { key: 'liq', label: 'Liquidity', align: 'right', value: o => o.liquidity_score, render: o => fmt(o.liquidity_score, 0) },
+    { key: 'conf', label: 'Confidence', align: 'right', value: o => o.confidence,
+      render: o => <span className={confTone(o.confidence)}>{fmt(o.confidence, 0)}</span> },
+    { key: 'seen', label: 'Seen', align: 'right', value: o => o.epochs_seen, title: 'Hourly snapshots in a row',
+      render: o => `${o.epochs_seen}h` },
+    { key: 'steps', label: 'Steps', align: 'right', value: o => o.n_steps, render: o => o.n_steps },
+    { key: 'tier', label: 'Tier', value: o => ({ high_confidence: 2, executable: 1, theoretical: 0 }[o.tier]),
+      render: o => <TierBadge tier={o.tier} /> },
+    { key: 'status', label: 'Status', value: o => o.status, render: o => <><StatusBadge status={o.status} />{o.execution_style === 'flip' && <span className="badge style-flip">flip</span>}</> },
+    { key: 'var', label: 'Var.', align: 'right', value: o => o.variants, title: 'Routes exploiting the same mispricing', render: o => o.variants > 1 ? `×${o.variants}` : '' },
+  ], [cur, logTrade])
+
+  return (
+    <div className="stack">
+      <Card title="Arbitrage opportunities" right={<span className="muted">{data ? `${data.total} shown · snapshot ${Math.round(data.age_minutes)} min old` : ''}</span>}>
+        <div className="filters">
+          <select value={tier} onChange={e => setTier(e.target.value)}>
+            <option value="">All tradable tiers</option><option value="high_confidence">High confidence</option>
+            <option value="executable">Potentially executable</option><option value="theoretical">Theoretical only</option>
+          </select>
+          <select value={status} onChange={e => setStatus(e.target.value)}>
+            <option value="">Any status</option>{['profitable', 'marginal', 'risky', 'stale', 'not-executable'].map(s => <option key={s}>{s}</option>)}
+          </select>
+          <select value={start} onChange={e => setStart(e.target.value)}>
+            <option value="">Any start</option><option value="divine">Divine</option><option value="exalted">Exalted</option><option value="chaos">Chaos</option>
+          </select>
+          <input placeholder="min ROI %" value={minRoi} onChange={e => setMinRoi(e.target.value)} size={8} />
+          <input placeholder="min confidence" value={minConf} onChange={e => setMinConf(e.target.value)} size={10} />
+          <input placeholder="max steps" value={maxSteps} onChange={e => setMaxSteps(e.target.value)} size={7} />
+          <label><input type="checkbox" checked={primary} onChange={e => setPrimary(e.target.checked)} /> best route per family</label>
+          <label><input type="checkbox" checked={theo} onChange={e => setTheo(e.target.checked)} /> include theoretical</label>
+          {loading && <span className="muted">updating…</span>}
+        </div>
+        <ErrorBox error={error} />
+        {data && <Table<Opportunity> rows={data.items} columns={columns} initialSort="" onRowClick={o => openOpp(o.key)}
+          rowClass={o => `row-${o.status}`} empty="No opportunities match these filters." />}
+      </Card>
+    </div>
+  )
+}
+
+const COMPONENT_HELP: Record<string, string> = {
+  freshness: 'Age of the market snapshot', liquidity: 'Hourly traded value of the weakest leg',
+  trade_count: 'Units traded on the thinnest leg', stability: 'Leg rates vs their recent history',
+  cross_source: 'Agreement with poe.ninja / poe2db (same upstream data, so this is an integrity check)',
+  persistence: 'Consecutive hourly snapshots the route has appeared in', legs: 'Fewer legs means less execution risk',
+  plausibility: 'Very high ROI is penalised: usually an artifact',
+}
+
+function LegTable({ legs, cur }: { legs: Leg[]; cur: CurrencyMap }) {
+  return (
+    <table className="grid compact">
+      <thead><tr><th>#</th><th>Give</th><th>Receive</th><th className="r">Market rate (VWAP)</th><th className="r">Est. spread</th>
+        <th className="r">Impact</th><th className="r">Effective rate</th><th className="r">Kept as change</th><th className="r">Pair vol/h</th><th className="r">Time</th></tr></thead>
+      <tbody>{legs.map((l, i) => (
+        <tr key={i}>
+          <td>{i + 1}</td>
+          <td><b>{fmt(l.q_spent, 0)}</b> <CurName cur={cur} id={l.frm} /></td>
+          <td><b>{fmt(l.q_out, 0)}</b> <CurName cur={cur} id={l.to} /></td>
+          <td className="r" title={`1 ${name(cur, l.frm)} = ${l.vwap} ${name(cur, l.to)}`}>{fmtSig(l.vwap, 5)}</td>
+          <td className="r" title={l.spread_basis.join(', ')}>{pct(l.half_spread, 2)}</td>
+          <td className="r">{pct(l.impact, 2)}</td>
+          <td className="r">{fmtSig(l.r_eff, 5)}</td>
+          <td className="r muted">{l.change > 0 ? `${fmt(l.change, 0)} ${name(cur, l.frm)}` : ''}</td>
+          <td className="r muted">{fmt(l.pair_value_ex / 1000, 0)}k ex</td>
+          <td className="r muted">{minutes(l.minutes)}</td>
+        </tr>))}
+      </tbody>
+    </table>
+  )
+}
+
+export function OpportunityDetail({ oppKey, onClose, logTrade }: { oppKey: string; onClose: () => void; logTrade: (d: TradeDraft) => void }) {
+  useEscape(onClose)
+  const { data, error } = useData<Json>(`/api/opportunities/detail?key=${encodeURIComponent(oppKey)}`)
+  const o: Opportunity | undefined = data?.opportunity
+  const cur: CurrencyMap = data?.currencies ?? {}
+  const exPerDiv: number = data?.ex_per_div ?? 1
+  const startName = o ? name(cur, o.start) : ''
+  return (
+    <div className="drawer-back" onClick={onClose}>
+      <aside className="drawer" onClick={e => e.stopPropagation()}>
+        <header className="drawer-h"><h2>Opportunity details</h2>
+          <div className="row gap">{o && <button className="primary" onClick={() => logTrade({ opp: o, oppKey: o.key, cur })}>+ Log a trade on this route</button>}
+            <button onClick={onClose}>✕</button></div></header>
+        <ErrorBox error={error} />
+        {!o ? <Loading /> : (
+          <div className="stack">
+            <div><RouteView cur={cur} route={o.route} /></div>
+            <div className="row gap wrap">
+              <TierBadge tier={o.tier} /><StatusBadge status={o.status} />
+              <span className={`badge style-${o.execution_style}`}>{o.execution_style === 'flip' ? 'flip: post orders & wait' : 'take existing orders'}</span>
+              {o.flags.map(f => <Flag key={f} f={f} />)}
+            </div>
+            <div className="kpis">
+              <Kpi label="Investment" value={`${fmt(o.invested_units, 0)} ${startName}`} sub={`≈ ${fmt(o.invested_div, 2)} div (optimal size)`} />
+              <Kpi label="Expected return" value={`${fmt(o.expected_return_units, 2)} ${startName}`} sub="incl. change kept" />
+              <Kpi label="Net profit" value={`${fmt(o.net_profit_div, 3)} div`} tone={o.net_profit_div > 0 ? 'good' : 'bad'} sub={`${pct(o.net_roi, 2)} ROI`} />
+              <Kpi label="Confidence" value={fmt(o.confidence, 0)} tone={confTone(o.confidence)} sub={`liquidity ${fmt(o.liquidity_score, 0)}`} />
+              <Kpi label="Time" value={minutes(o.minutes)} sub={`${o.n_steps} trades`} />
+            </div>
+
+            <Card title="Step-by-step execution (at optimal size)"><div className="table-wrap"><LegTable legs={o.legs ?? []} cur={cur} /></div></Card>
+
+            <div className="cols">
+              <Card title="Profit calculation">
+                <table className="grid compact calc"><tbody>
+                  <tr><td>Theoretical edge (pure VWAP, no costs)</td><td className="r">{pct(o.theoretical_edge, 2)}</td></tr>
+                  <tr><td>Edge after estimated spreads</td><td className="r">{pct(o.cost_adjusted_edge, 2)}</td></tr>
+                  <tr><td>Gross profit at this size</td><td className="r">{fmt(o.gross_profit_div, 3)} div</td></tr>
+                  <tr><td>− spreads, market impact, whole-item rounding</td><td className="r">{fmt(o.gross_profit_div - o.net_profit_div, 3)} div</td></tr>
+                  <tr className="total"><td>Net profit</td><td className="r">{fmt(o.net_profit_div, 3)} div ({fmt(o.net_profit_ex, 1)} ex)</td></tr>
+                  <tr><td>Structural share of edge</td><td className="r">{pct(o.structural_share, 0)}</td></tr>
+                  <tr><td>Item-specific edge after spreads</td><td className="r">{pct(o.idiosyncratic_edge, 2)}</td></tr>
+                  <tr><td>At target size ({fmt(o.target_units, 0)} {startName})</td><td className="r">{fmt(o.target_net_profit_div, 3)} div · {pct(o.target_net_roi, 2)}</td></tr>
+                  <tr><td>Min / max profitable / capacity</td><td className="r">{fmt(o.min_units, 0)} / {fmt(o.max_profitable_units, 0)} / {fmt(o.capacity_units, 0)} {startName}</td></tr>
+                  <tr><td>CX gold fees</td><td className="r muted">not included (gold, not currency)</td></tr>
+                </tbody></table>
+              </Card>
+              <Card title="Confidence breakdown">
+                {Object.entries(o.components).map(([k, v]) => (
+                  <div key={k} className="comp" title={COMPONENT_HELP[k]}>
+                    <span>{k.replace('_', ' ')}</span><Bar value={v * 100} tone={v >= 0.65 ? 'good' : v >= 0.4 ? 'warn' : 'bad'} /><span className="r">{fmt(v * 100, 0)}</span>
+                  </div>))}
+                <ul className="small muted">{o.flags.map(f => <li key={f}><b>{f}</b>: {FLAG_HELP[f] ?? ''}</li>)}</ul>
+              </Card>
+            </div>
+
+            {(o.curve?.length ?? 0) > 1 && (
+              <Card title="Profit vs. investment size (liquidity-adjusted)">
+                <Plot height={260} data={[
+                  { x: o.curve!.map(p => p[0] * (o.invested_ex / o.invested_units) / exPerDiv), y: o.curve!.map(p => p[1] / exPerDiv),
+                    name: 'Net profit (div)', type: 'scatter', mode: 'lines+markers', line: { color: '#3fb950' } },
+                  { x: o.curve!.map(p => p[0] * (o.invested_ex / o.invested_units) / exPerDiv), y: o.curve!.map(p => p[2] * 100),
+                    name: 'ROI %', type: 'scatter', mode: 'lines', yaxis: 'y2', line: { color: '#d29922', dash: 'dot' } },
+                ]} layout={{ xaxis: { title: { text: 'Investment (div)' }, type: 'log' }, yaxis: { title: { text: 'Net profit (div)' } },
+                  yaxis2: { overlaying: 'y', side: 'right', title: { text: 'ROI %' }, showgrid: false } }} />
+              </Card>
+            )}
+
+            {(data.history?.length ?? 0) > 1 && (
+              <Card title="History of this route">
+                <Plot height={220} data={[{ x: data.history.map((h: Json) => h.finished_at), y: data.history.map((h: Json) => h.net_roi * 100),
+                  type: 'scatter', mode: 'lines+markers', name: 'Net ROI %' }]} />
+              </Card>
+            )}
+            {data.tracking && <p className="muted small">First seen {ago(new Date(data.tracking.first_seen_at * 1000).toISOString())}, present in {data.tracking.epochs_seen} consecutive snapshots.</p>}
+
+            {data.variants.length > 0 && (
+              <Card title={`Other routes exploiting the same mispricing (${data.variants.length})`}>
+                <table className="grid compact"><tbody>{data.variants.map((v: Json) => (
+                  <tr key={v.key}><td><RouteView cur={cur} route={v.route} /></td><td className="r">{pct(v.net_roi)}</td><td className="r">{fmt(v.net_profit_div, 2)} div</td></tr>))}
+                </tbody></table>
+              </Card>
+            )}
+          </div>
+        )}
+      </aside>
+    </div>
+  )
+}

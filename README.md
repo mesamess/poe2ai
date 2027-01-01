@@ -1,0 +1,94 @@
+# PoE2 Arbitrage Intelligence
+
+A local trading-intelligence platform for the **Path of Exile 2 Currency Exchange**. It pulls real market data, normalises
+it, finds multi-step arbitrage and conversion routes, sizes them against real liquidity, scores how much to trust them,
+tracks how long they last, and shows it all in a dashboard.
+
+It tries to answer one question: *what is the best realistically executable trade right now, how much currency does it
+need, what will it likely return, and how sure are we?*
+
+> **Read first:** no public data source exposes an order book. Every rate is an hourly volume-weighted average of
+> completed trades. Profits are estimates after a spread/impact/rounding model, never guaranteed fills. See
+> [docs/RESEARCH.md](docs/RESEARCH.md).
+
+## Quick start
+
+```bash
+./run.sh              # creates .venv, installs deps, builds the dashboard, serves http://127.0.0.1:8000
+```
+
+Requirements: Python ≥ 3.12 (uv recommended), Node ≥ 20 (only to build the dashboard once).
+
+Other commands (run with `.venv/bin/python -m arbitrage …`):
+
+| Command | What it does |
+|---|---|
+| `serve` | API + dashboard + background scanner (interval from config) |
+| `scan [--force] [--top N]` | one scan, prints the ranked opportunities |
+| `route chaos divine 500` | best conversion routes for an amount |
+| `backfill --hours 168 --top 40` | import hourly price history from poe2scout for charts/analytics |
+
+Tests: `.venv/bin/python -m pytest`. API docs: `http://127.0.0.1:8000/docs`.
+Frontend dev with hot reload: `cd frontend && npm run dev` (proxies `/api` to :8000).
+
+## Configuration
+
+Copy `config.example.yaml` to `config.yaml` (`run.sh` does this). Everything is configurable without code changes:
+league (`auto` or a name), scan interval, liquidity thresholds, cost model, tiers, alert thresholds, Discord webhook, and the database
+URL (SQLite by default; set a `postgresql+psycopg://…` URL and `pip install .[postgres]` for PostgreSQL).
+Environment variables override the file: `ARB_SCANNER__INTERVAL_SECONDS=300`.
+
+## What's in the dashboard
+
+* **Overview**: league, snapshot freshness, counts, best risk-adjusted opportunity, aggregate potential, source health,
+  structural quote-currency premiums, unusual moves, limitations.
+* **Opportunities**: sortable and filterable table (route, start/end, investment, expected return, gross/net profit, ROI,
+  theoretical edge, liquidity, confidence, persistence, steps, tier, status). Click a row for the full route: per-leg
+  quantities, VWAP vs effective rates, spread, impact, change kept, time, profit waterfall, profit-vs-size curve,
+  confidence breakdown, flags, variants and history.
+* **Market**: every currency with consensus value (Divine/Exalted), 1h/24h/7d change, volume, pair count, cross-pair
+  dispersion, poe.ninja / poe2db values and discrepancy, plus a watchlist star. Click for price history with moving averages,
+  poe.ninja pair history per quote currency, and every pair market ranked from cheapest to richest vs consensus.
+* **Analytics**: volatility, liquidity, unusual-move and trend rankings, correlation heatmap, opportunity lifetime
+  statistics, cross-source discrepancies, anomalous (excluded) pair markets.
+* **Route planner**: best path from A to B for a given amount vs the direct pair (credible routes first).
+* **Journal**: log real trades step by step (the **+** on any opportunity pre-fills the route; quantity boxes accept pasted in-game item text), keep trades *in progress* and finish them later, realized P&L incl. leftovers, your cost per step vs the model's assumption (with a suggested `base_half_spread` after 8+ steps), game-log activity feed, watchlist, alerts.
+* **Game log watcher**: tails PoE2's `logs/Client.txt` (auto-detected) for Currency Exchange activity; fills in trade times and shows a "log it?" banner after an order fills. The log has no quantities, so those are typed. Chat lines are never stored. See [docs/TRADE_LOGGING.md](docs/TRADE_LOGGING.md).
+
+## How opportunities are classified
+
+| Tier | Meaning |
+|---|---|
+| **Theoretical** | Profitable at raw hourly average rates, but estimated spreads, lot sizes or capacity eliminate it. |
+| **Potentially executable** | Still profitable after spread, market impact and whole-item rounding at some practical size. |
+| **High confidence** | Executable, ≥ `min_roi` at the target size, confidence ≥ threshold, item-specific edge survives spreads, no hard flags, **and seen in ≥ 2 consecutive hourly snapshots**. |
+
+Status badges: *profitable*, *marginal*, *risky* (low confidence or hard flags such as implausible ROI, rate jump or
+contradiction), *stale*. Execution style: *take* (fill existing orders) or *flip* (the edge comes from a structural
+quote-currency premium: post orders and wait).
+
+## What the live data showed (2027-01-01)
+
+* One market: poe.ninja, poe2scout and poe2db all read GGG's Currency Exchange digest. Cross-source gaps flag data
+  quality issues; they are not arbitrage.
+* Within the exchange, the same item often trades 10–50% apart in different pair markets (for example item/Chaos vs item/Divine).
+  A naive scan flags about half of all triangles as >1% profitable, which is almost all bid/ask noise. After costs about 140
+  distinct mispricing families remain "potentially executable"; none qualify as high confidence on a first snapshot by design.
+* Items fetch about 17% less in **Exalted** than their consensus value, a structural premium. Routes built on it are marked *flip*.
+* Some pair markets sit far from consensus (e.g. a 3-leg route claiming 5× value). They are excluded as anomalies and
+  listed in Analytics.
+
+## Project layout
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the data flow and algorithms and [docs/RESEARCH.md](docs/RESEARCH.md)
+for the source investigation.
+
+## Roadmap (prioritised by usefulness × data availability)
+
+1. **Calibrate the cost model from the journal**: per-step realized cost is now recorded and a `base_half_spread` is suggested; next is fitting `liquidity_spread_k`/`impact_k` per pair size and applying it automatically.
+2. **Backtesting** of the scanner over stored hourly snapshots: "if I had taken every high-confidence route, what would have happened next hour?" The data is already being stored.
+3. **Official GGG Currency Exchange API** (`service:cxapi` OAuth scope) gives hourly `lowest_ratio` / `highest_ratio`, a real spread proxy. It needs an app registration with GGG; the source layer is pluggable.
+4. **Portfolio tracking**: holdings valued at consensus with allocation over time (extends the journal).
+5. **Trend strategies**: signals from moving-average crossovers and z-score reversion. The analytics exist, but edges are unproven.
+6. **Item (unique/base) arbitrage**: poe2scout exposes unique prices, but execution is player-to-player via the trade site, whose
+   API needs a logged-in session. Not automated here by design.

@@ -1,0 +1,34 @@
+"""API smoke tests against a temporary database (no network: the scanner is not started)."""
+from fastapi.testclient import TestClient
+
+from arbitrage.config import AppConfig
+from arbitrage.context import build_context
+from arbitrage.api.app import create_app
+
+
+def make_client(tmp_path):
+    cfg = AppConfig(database_url=f"sqlite:///{tmp_path / 't.db'}", cache_dir=str(tmp_path / "cache"), log_file=None)
+    return TestClient(create_app(build_context(cfg), start_scanner=False))
+
+
+def test_status_without_data_and_503s(tmp_path):
+    with make_client(tmp_path) as c:
+        s = c.get("/api/status").json()
+        assert s["limitations"] and "snapshot" not in s
+        assert c.get("/api/opportunities").status_code == 503
+        assert c.get("/api/market/currencies").status_code == 503
+
+
+def test_trades_and_watchlist_crud(tmp_path):
+    with make_client(tmp_path) as c:
+        tid = c.post("/api/trades", json={"currency": "divine", "amount_in": 10, "amount_out": 11, "expected_out": 11.5}).json()["id"]
+        t = c.get("/api/trades").json()
+        assert t["summary"]["n"] == 1 and t["summary"]["win_rate"] == 1.0
+        assert abs(t["items"][0]["slippage_vs_expected"] - (11 / 11.5 - 1)) < 1e-9
+        c.delete(f"/api/trades/{tid}")
+        assert c.get("/api/trades").json()["summary"]["n"] == 0
+        c.post("/api/watchlist", json={"currency_id": "divine", "note": "x"})
+        assert [w["currency_id"] for w in c.get("/api/watchlist").json()["items"]] == ["divine"]
+        c.delete("/api/watchlist/divine")
+        assert c.get("/api/watchlist").json()["items"] == []
+        assert c.get("/api/config").json()["league"] == "auto"

@@ -1,0 +1,48 @@
+export type CurrencyMeta = { name: string; icon?: string | null; category?: string }
+export type CurrencyMap = Record<string, CurrencyMeta>
+
+export type Leg = {
+  frm: string; to: string; q_in: number; q_spent: number; q_out: number; vwap: number; r_eff: number
+  half_spread: number; impact: number; trade_value_ex: number; pair_value_ex: number; minutes: number
+  change: number; spread_basis: string[]
+}
+
+export type Opportunity = {
+  key: string; kind: string; route: string[]; start: string; end: string; n_steps: number
+  tier: 'theoretical' | 'executable' | 'high_confidence'; status: string
+  theoretical_edge: number; cost_adjusted_edge: number; confidence: number; liquidity_score: number
+  components: Record<string, number>; flags: string[]
+  invested_units: number; invested_ex: number; invested_div: number; expected_return_units: number
+  gross_profit_ex: number; gross_profit_div: number; net_profit_ex: number; net_profit_div: number; net_roi: number
+  minutes: number; target_units: number; target_net_profit_div: number; target_net_roi: number
+  min_units: number; capacity_units: number; max_profitable_units: number; size_fragile: boolean
+  legs?: Leg[]; curve?: [number, number, number][]
+  epochs_seen: number; first_seen_at: number | null; risk_adjusted_profit_div: number
+  categories: string[]; family: string; is_primary: boolean; variants: number
+  structural_share: number; idiosyncratic_edge: number; execution_style: 'take' | 'flip'
+}
+
+async function req<T>(url: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(url, init)
+  if (!r.ok) {
+    let msg = `${r.status} ${r.statusText}`
+    try { const j = await r.json(); msg = j.detail ?? msg } catch { /* not json */ }
+    throw new Error(msg)
+  }
+  return r.json() as Promise<T>
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Json = any
+
+export const api = {
+  get: <T = Json>(url: string) => req<T>(url),
+  post: <T = Json>(url: string, body?: unknown) =>
+    req<T>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }),
+  put: <T = Json>(url: string, body?: unknown) =>
+    req<T>(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }),
+  del: <T = Json>(url: string) => req<T>(url, { method: 'DELETE' }),
+}
+
+/** What the "log a trade" dialog starts from: an opportunity, an existing journal trade, or nothing. */
+export type TradeDraft = { opp?: Opportunity; oppKey?: string; trade?: Json; cur?: CurrencyMap }

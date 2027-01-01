@@ -1,0 +1,57 @@
+# Copy to config.yaml and adjust. Every key is optional; defaults live in backend/arbitrage/config.py.
+# Any value can also be overridden with environment variables: ARB_<SECTION>__<KEY>, e.g.
+#   ARB_LEAGUE="Conquerors of Wraeclast"   ARB_SCANNER__INTERVAL_SECONDS=300   ARB_DETECTION__MIN_ROI=0.03
+
+league: auto                      # "auto" = poe2scout's current softcore league, or an exact league name
+# database_url: postgresql+psycopg://user:pass@localhost/poe2arb   # default: SQLite in ./data
+host: 127.0.0.1
+port: 8000
+log_level: INFO
+
+scanner:
+  enabled: true
+  interval_seconds: 600           # new Currency Exchange data arrives hourly; scans of the same hour are skipped
+  run_on_startup: true
+  history_retention_days: 45
+
+detection:
+  anchors: [divine, exalted, chaos]   # cycles start/end in currencies you actually hold
+  max_cycle_length: 4
+  min_leg_value_ex: 2000          # ignore pair markets with less hourly traded value (Exalted)
+  min_leg_units: 20
+  max_edge_residual: 0.5          # pairs >~65% away from consensus are treated as anomalies
+  min_roi: 0.02                   # net ROI needed for the high-confidence tier
+  min_trade_value_ex: 50
+  target_investment_div: 10       # headline "typical trade size"
+  high_confidence_threshold: 65
+  min_epochs_for_high_confidence: 2
+  suspicious_roi: 0.25
+  stale_after_minutes: 120
+
+model:                            # execution-cost model (calibrate with your Journal results)
+  base_half_spread: 0.01          # assumed minimum cost per trade vs the hourly average rate
+  liquidity_spread_k: 0.01
+  reference_volume_ex: 100000
+  impact_k: 0.08                  # square-root market impact
+  participation_cap: 0.05         # max share of a pair's hourly flow you can realistically take
+  stock_share_cap: 0.25
+  fill_participation: 0.10
+  ui_minutes_per_leg: 1.5
+
+sources:
+  enable_poeninja: true
+  enable_poe2db: true             # HTML source, used only to enrich the top candidates (rate-limited)
+
+alerts:
+  discord_webhook_url: null       # paste a Discord webhook URL to get alerts
+  min_confidence: 70
+  min_roi: 0.03
+  min_profit_div: 0.5
+  price_move_zscore: 4.0
+  cooldown_minutes: 120
+
+game_log:
+  enabled: true
+  path: null                      # null = auto-detect Steam/standalone install; or the full path to logs/Client.txt
+  exchange_npcs: [Ange]           # NPC whose lines mark Currency Exchange activity
+  suggest_gap_minutes: 20         # exchange events closer than this count as one trading session
