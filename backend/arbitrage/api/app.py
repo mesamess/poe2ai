@@ -432,11 +432,16 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
         st = scanner.state
         return (st.consensus.values, st.ex_per_div) if st else ({}, None)
 
-    def _trade_out(t: dict[str, Any]) -> dict[str, Any]:
+    def _trade_out(t: dict[str, Any], fees: dict[str, float] | None = None) -> dict[str, Any]:
         values, ex_per_div = _values()
         if t["legs"]:
             journal.derive(t["legs"], values)        # adds per-step actual rate and realized/model cost
+            # gold is worked out from the fee list on every read, never typed or stored
+            t.update(journal.gold(t["legs"], repo.gold_fees() if fees is None else fees, cfg.model.gold_fee_basis))
+        else:
+            t.update(gold=None, gold_unknown_legs=0)
         t.update(journal.pnl(t, values, ex_per_div))
+        t["gold_per_div_profit"] = t["gold"] / t["profit_div"] if t.get("gold") and (t.get("profit_div") or 0) > 0 else None
         t["slippage_vs_expected"] = t["vs_expected"]
         if t.get("finished_at") and t.get("started_at"):
             t["duration_minutes"] = (t["finished_at"] - t["started_at"]) / 60
@@ -487,7 +492,8 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
 
     @app.get("/api/trades")
     def get_trades() -> dict[str, Any]:
-        rows = [_trade_out(t) for t in repo.trades()]
+        fees = repo.gold_fees()
+        rows = [_trade_out(t, fees) for t in repo.trades()]
         closed = [r for r in rows if r.get("status") != "open" and r["profit"] is not None]
         slips = [r["vs_expected"] for r in closed if r["vs_expected"] is not None]
         return _clean({"items": rows, "summary": {
@@ -495,6 +501,9 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
             "realized_profit_div": sum(r["profit_div"] or 0 for r in closed),
             "win_rate": (sum(1 for r in closed if r["profit"] > 0) / len(closed)) if closed else None,
             "avg_vs_expected": (sum(slips) / len(slips)) if slips else None,
+            "gold_spent": sum(r["gold"] or 0 for r in rows),          # every filled-in step, open trades included
+            "gold_unknown_legs": sum(r["gold_unknown_legs"] or 0 for r in rows),
+            "has_gold_fees": bool(fees),
             "calibration": journal.calibration(rows, cfg.model),
         }})
 

@@ -1,31 +1,25 @@
 import { Fragment, useState } from 'react'
 import { api, type Json, type TradeDraft } from '../api'
-import { fmt, fmtSig, hm, minutes, name, pct } from '../format'
+import { GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct } from '../format'
 import { useData } from '../useData'
 import { Card, CurName, ErrorBox, Kpi, RouteView } from '../components/ui'
 
-const EVENT_LABEL: Record<string, string> = {
-  'exchange-posted': 'order posted', 'exchange-filled': 'order filled', 'exchange-other': 'exchange',
-  'trade-accepted': 'player trade accepted', 'trade-cancelled': 'player trade cancelled',
-}
-
 export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDraft) => void }) {
   const trades = useData<Json>('/api/trades', 60000, [rev])
-  const game = useData<Json>('/api/game/status', 30000, [rev])
-  const events = useData<Json>('/api/game/events?hours=48&limit=200', 30000, [rev])
   const watch = useData<Json>('/api/watchlist', 120000)
   const alerts = useData<Json>('/api/alerts', 120000)
   const [open, setOpen] = useState<number | null>(null)
   const s = trades.data?.summary
   const cal = s?.calibration
   const cur = watch.data?.currencies ?? {}
-  const g = game.data
   return (
     <div className="stack">
       <div className="kpis">
         <Kpi label="Finished trades" value={s?.n ?? 0} sub={s?.open ? `${s.open} in progress` : undefined} />
         <Kpi label="Realized profit" value={`${fmt(s?.realized_profit_div, 2)} div`} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'} />
         <Kpi label="Win rate" value={pct(s?.win_rate, 0)} />
+        <Kpi label="Gold spent" value={<span title={GOLD_HELP}>{s?.has_gold_fees === false ? '—' : goldText(s?.gold_spent ?? 0, s?.gold_unknown_legs)}</span>}
+          sub={s?.has_gold_fees === false ? 'fee list not loaded yet: run a scan' : 'worked out from the Currency Exchange fee list'} />
         <Kpi label="Actual vs expected" value={pct(s?.avg_vs_expected, 2)} sub="final amount vs the model at your size" />
         <Kpi label="Cost per step" value={cal?.n_steps ? `${pct(cal.median_realized_cost, 2)} real` : '—'}
           sub={cal?.n_steps ? `model assumed ${pct(cal.median_model_cost, 2)} · ${cal.verdict}` : 'log trades to calibrate the model'}
@@ -40,7 +34,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
         <p className="muted small">Tip: use the <b>+</b> button on a row in Opportunities to log a trade with its route filled in.</p>
         <div className="table-wrap"><table className="grid compact">
           <thead><tr><th>When</th><th>Route</th><th></th><th className="r">In</th><th className="r">Out</th><th className="r">Profit</th>
-            <th className="r">ROI</th><th className="r">vs expected</th><th className="r">Time</th><th></th></tr></thead>
+            <th className="r">ROI</th><th className="r">vs expected</th><th className="r" title={GOLD_HELP}>Gold</th><th className="r">Time</th><th></th></tr></thead>
           <tbody>{(trades.data?.items ?? []).map((t: Json) => {
             const route: string[] | null = t.route ?? (t.legs?.length ? [t.legs[0].give_currency, ...t.legs.map((l: Json) => l.get_currency)] : null)
             return (
@@ -55,6 +49,8 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                     {t.profit_div != null && t.currency !== 'divine' && <span className="muted small"> ({fmt(t.profit_div, 2)} div)</span>}</td>
                   <td className="r">{pct(t.roi, 2)}</td>
                   <td className="r">{pct(t.vs_expected, 2)}</td>
+                  <td className="r muted" title={t.gold_per_div_profit ? `${compact(t.gold_per_div_profit)} gold per div of profit` : GOLD_HELP}>
+                    {t.gold ? goldText(t.gold, t.gold_unknown_legs).replace(' gold', '') : t.legs?.length ? '—' : ''}</td>
                   <td className="r muted">{t.duration_minutes ? minutes(t.duration_minutes) : ''}</td>
                   <td onClick={e => e.stopPropagation()} className="nowrap">
                     <button className="link" onClick={() => logTrade({ trade: t, cur })}>{t.status === 'open' ? 'finish' : 'edit'}</button>{' · '}
@@ -62,11 +58,11 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                   </td>
                 </tr>
                 {open === t.id && (
-                  <tr className="legs-detail"><td colSpan={10}>
+                  <tr className="legs-detail"><td colSpan={11}>
                     {t.legs?.length ? (
                       <table className="grid compact">
                         <thead><tr><th>#</th><th>Gave</th><th>Received</th><th className="r">Your rate</th><th className="r">Market (VWAP)</th>
-                          <th className="r">You paid vs market</th><th className="r">Model assumed</th></tr></thead>
+                          <th className="r">You paid vs market</th><th className="r">Model assumed</th><th className="r" title={GOLD_HELP}>Gold fee</th></tr></thead>
                         <tbody>{t.legs.map((l: Json, i: number) => (
                           <tr key={i}><td>{i + 1}</td>
                             <td>{l.give_qty != null ? fmt(l.give_qty, 0) : '…'} <CurName cur={cur} id={l.give_currency} /></td>
@@ -74,7 +70,8 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                             <td className="r">{fmtSig(l.actual_rate, 5)}</td>
                             <td className="r muted">{fmtSig(l.market_rate, 5)}</td>
                             <td className={`r ${l.realized_cost == null ? '' : l.realized_cost <= (l.model_cost ?? 0) ? 'good' : 'bad'}`}>{pct(l.realized_cost, 2)}</td>
-                            <td className="r muted">{pct(l.model_cost, 2)}</td></tr>))}
+                            <td className="r muted">{pct(l.model_cost, 2)}</td>
+                            <td className="r muted">{l.gold != null ? goldText(l.gold) : l.get_qty != null ? 'fee unknown' : '…'}</td></tr>))}
                         </tbody>
                       </table>) : <span className="muted">Logged without steps.</span>}
                     {t.leftover_ex ? <p className="small muted">Leftover intermediate currency worth {fmt(t.leftover_ex, 0)} ex is included in profit.</p> : null}
@@ -84,24 +81,9 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                   </td></tr>)}
               </Fragment>)
           })}
-            {(trades.data?.items ?? []).length === 0 && <tr><td colSpan={10} className="muted">No trades logged yet.</td></tr>}
+            {(trades.data?.items ?? []).length === 0 && <tr><td colSpan={11} className="muted">No trades logged yet.</td></tr>}
           </tbody>
         </table></div>
-      </Card>
-
-      <Card title="Game activity (from Client.txt)" right={<span className="muted small">
-        {g ? (g.found ? `watching ${g.path?.split('/').slice(-3).join('/')}` : g.enabled ? 'Client.txt not found: set game_log.path in config.yaml' : 'disabled') : ''}</span>}>
-        <p className="muted small">The game log records <i>when</i> you used the Currency Exchange, not what or how much, so quantities still have to be typed.
-          It is used to fill in trade times and to remind you to log a trade. Chat is never read into the app.</p>
-        {g?.suggestion && <p className="small">Latest unlogged exchange activity: <b>{hm(g.suggestion.started_at)}–{hm(g.suggestion.finished_at)}</b> ({g.suggestion.n_posted} posted, {g.suggestion.n_filled} filled)
-          {' '}<button className="link" onClick={() => logTrade({})}>log it</button></p>}
-        <div className="table-wrap scroll-y"><table className="grid compact"><tbody>
-          {(events.data?.items ?? []).map((e: Json) => (
-            <tr key={e.id}><td className="muted nowrap">{new Date(e.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'medium' })}</td>
-              <td className={e.kind === 'exchange-filled' ? 'good' : ''}>{EVENT_LABEL[e.kind] ?? e.kind}</td>
-              <td className="muted">{e.text}</td><td className="muted small">{e.trade_id ? `trade #${e.trade_id}` : ''}</td></tr>))}
-          {(events.data?.items ?? []).length === 0 && <tr><td className="muted">No exchange activity in the last 48 hours.</td></tr>}
-        </tbody></table></div>
       </Card>
 
       <div className="cols">

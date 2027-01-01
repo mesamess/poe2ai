@@ -49,3 +49,16 @@ def test_per_order_basis_and_pricing():
     priced = simulate(_edges(), 10, {"a": 100.0, "b": 1.0}, ModelConfig(gold_value_ex_per_1000=1.0))
     assert priced.gold_cost_ex == priced.gold / 1000.0
     assert abs((base.net_profit_ex - priced.net_profit_ex) - priced.gold_cost_ex) < 1e-9
+
+
+def test_journal_gold_from_fee_list():
+    from arbitrage.journal import gold
+    legs = [
+        {"give_currency": "divine", "give_qty": 144, "get_currency": "chaos", "get_qty": 2850},
+        {"give_currency": "chaos", "give_qty": 2850, "get_currency": "medved", "get_qty": 285},
+        {"give_currency": "medved", "give_qty": 285, "get_currency": "divine", "get_qty": None},   # not done yet
+    ]
+    fees = {"chaos": 160.0, "divine": 800.0}                                                       # medved unknown
+    g = gold(legs, fees)
+    assert legs[0]["gold"] == 2850 * 160 and legs[1]["gold"] is None and legs[2]["gold"] is None
+    assert g == {"gold": 2850 * 160, "gold_unknown_legs": 1}

@@ -69,6 +69,25 @@ def derive(legs: list[dict[str, Any]], values_ex: dict[str, float]) -> dict[str,
             "steps_done": sum(1 for leg in legs if leg_done(leg))}
 
 
+def gold(legs: list[dict[str, Any]], fees: dict[str, float], basis: str = "per_unit_received") -> dict[str, Any]:
+    """Currency Exchange gold fee of a logged trade, from the fee list (charged on what each step received).
+
+    Sets ``leg["gold"]`` (None while the step isn't filled in or the item's fee is unknown)."""
+    total, unknown = 0.0, 0
+    for leg in legs:
+        fee = fees.get(leg["get_currency"])
+        if not leg_done(leg):
+            leg["gold"] = None
+            continue
+        if fee is None:
+            leg["gold"] = None
+            unknown += 1
+            continue
+        leg["gold"] = fee * leg["get_qty"] if basis == "per_unit_received" else (fee if leg["get_qty"] > 0 else 0.0)
+        total += leg["gold"]
+    return {"gold": total, "gold_unknown_legs": unknown}
+
+
 def pnl(trade: dict[str, Any], values_ex: dict[str, float], ex_per_div: float | None) -> dict[str, Any]:
     """Profit figures for a stored trade (works for legacy trades without steps too)."""
     a_in, a_out = trade.get("amount_in"), trade.get("amount_out")
