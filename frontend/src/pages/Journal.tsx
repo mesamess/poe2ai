@@ -17,6 +17,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
   const lastRep = lastRepeatable(trades.data?.items)
   // per-trade and today's figures, from finished trades (drafts and trades in progress excluded)
   const finished = (trades.data?.items ?? []).filter((t: Json) => t.status === 'closed' && t.profit_div != null)
+  const best = finished.length ? finished.reduce((m: Json, t: Json) => t.profit_div > m.profit_div ? t : m) : null
   const timed = finished.filter((t: Json) => t.duration_minutes > 0)
   const avgMinutes = timed.length ? timed.reduce((a: number, t: Json) => a + t.duration_minutes, 0) / timed.length : null
   const golds = (trades.data?.items ?? []).filter((t: Json) => t.status !== 'draft' && t.gold > 0).map((t: Json) => t.gold as number)
@@ -35,7 +36,9 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
             <b>{minutes(avgMinutes)}</b><small>avg time / trade</small></span>}</span>}
           sub={<div className="kpi-sub-lg">{avgPerTrade != null && <span title="Average realized profit per finished trade">avg <b className={`amt ${avgPerTrade >= 0 ? 'good' : 'bad'}`}>{avgPerTrade >= 0 ? '+' : ''}{fmt(avgPerTrade, 1)}<Icon cur={cur} id="divine" size={18} /></b>/ trade</span>}
             {[s?.open ? `${s.open} in progress` : '', s?.drafts ? `${s.drafts} draft${s.drafts > 1 ? 's' : ''}` : ''].filter(Boolean).map(x => <div key={x}>{x}</div>)}</div>} />
-        <Kpi label="Realized profit" value={<span className="qc kpi-big">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<Icon cur={cur} id="divine" size={34} /><span className="kpi-name">{name(cur, 'divine')}</span></span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'}
+        <Kpi label="Realized profit" value={<span className="kpi-split-row"><span className="qc kpi-big">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<Icon cur={cur} id="divine" size={34} /><span className="kpi-name">{name(cur, 'divine')}</span></span>
+          {best != null && <span className="kpi-side" title={`Highest realized profit from a single finished trade (${best.route?.map((c: string) => name(cur, c)).join(' → ') ?? ''})`}>
+            <b className={`amt ${best.profit_div >= 0 ? 'good' : 'bad'}`}>{best.profit_div >= 0 ? '+' : ''}{fmt(best.profit_div, 1)}<Icon cur={cur} id="divine" size={20} /></b><small>best trade</small></span>}</span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'}
           sub={<span className="kpi-split"><span>total profit, all time</span>
             <span title="Realized profit from trades finished today (local time)">today <b className={`amt ${today >= 0 ? 'good' : 'bad'}`}>{today >= 0 ? '+' : ''}{fmt(today, 1)}<Icon cur={cur} id="divine" size={16} /></b></span></span>} />
         <ProfitChart items={trades.data?.items ?? []} />

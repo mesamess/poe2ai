@@ -174,3 +174,11 @@ nav button { white-space: nowrap; }
 .gold-sub > span { display: flex; align-items: center; gap: 4px; }
 .live-timer.paused { color: var(--muted); }
 .badge.paused { background: var(--panel2); color: var(--muted); border: 1px solid var(--border); }
+.kpi-side b.amt { justify-content: flex-end; }
+.kpi-side b.good { color: var(--good); } .kpi-side b.bad { color: var(--bad); }
+/* the big figure never wraps; the side figure moves under it when the box is too narrow */
+.kpi-split-row { flex-wrap: wrap; }
+.kpi-split-row > .kpi-big { flex-wrap: nowrap; white-space: nowrap; }
+.kpi-split-row > .kpi-side { margin-left: auto; }
+/* Journal "Realized profit" is two boxes wide, so the best trade fits on its right */
+@media (min-width: 560px) { .kpis > .kpi:has(.kpi-name) { grid-column: span 2; } }

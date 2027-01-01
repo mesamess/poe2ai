@@ -21,6 +21,7 @@ export function MJournal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDr
   const startOfDay = new Date().setHours(0, 0, 0, 0)
   const today = finished.filter(t => Date.parse(t.finished_at ?? t.created_at) >= startOfDay).reduce((a, t) => a + t.profit_div, 0)
   const lastRep = lastRepeatable(items)
+  const best = finished.length ? finished.reduce((m, t) => t.profit_div > m.profit_div ? t : m) : null
   const timed = finished.filter(t => t.duration_minutes > 0)
   const avgMinutes = timed.length ? timed.reduce((a, t) => a + t.duration_minutes, 0) / timed.length : null
   const finishedGold = finished.filter(t => t.gold > 0)
@@ -45,7 +46,7 @@ export function MJournal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDr
         <>
           <div className="m-grid2">
             <Stat label="Realized profit" tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'}
-              value={<span className="amt">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}{div}</span>}
+              value={<span className="m-split"><span className="amt">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}{div}</span>{best != null && <small className="amt" title="Best single trade">▲ {signed(best.profit_div)}</small>}</span>}
               sub={<>today <b className={today >= 0 ? 'good' : 'bad'}>{signed(today)}</b></>} />
             <Stat label="Finished trades" value={<span className="m-split">{s?.n ?? 0}{avgMinutes != null && <small>⌀ {minutes(avgMinutes)}</small>}</span>}
               sub={avg != null ? <>avg <b className={avg >= 0 ? 'good' : 'bad'}>{signed(avg)}</b> / trade</> : [s?.open ? `${s.open} in progress` : ''].join('')} />
