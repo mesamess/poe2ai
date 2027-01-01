@@ -73,7 +73,7 @@ Environment variables override the file: `ARB_SCANNER__INTERVAL_SECONDS=300`.
 
 The Currency Exchange charges **gold** for each item you receive (e.g. 800 per Divine Orb, 360 per Greater Exalted Orb), paid when the order is placed and lost if you cancel it. The fee list comes from [poe2db's Currency Exchange page](https://poe2db.tw/us/Currency_Exchange) (refreshed daily; the last good copy is kept if it's unavailable), and every opportunity, step and planner route shows its total gold fee plus "gold per div of profit". Routes can be filtered by a gold ceiling.
 
-Gold is not a tradable currency, so by default the fee is **reported, not subtracted** from profit. To make it count, set `model.gold_value_ex_per_1000` to what 1000 gold is worth to you in Exalted; it is then subtracted in every simulation (and so affects ranking and optimal size). Community sources disagree on whether the fee scales with quantity; the default `gold_fee_basis: per_unit_received` matches poe2db and most guides, `per_order` is the alternative. Check the fee shown above *Place Order* in game against what the dashboard says.
+Gold is not a tradable currency, so by default the fee is **reported, not subtracted** from profit. To make it count, set `model.gold_value_ex_per_1000` to what 1000 gold is worth to you in Exalted; it is then subtracted in every simulation (and so affects ranking and optimal size). The fee scales with quantity: checked in game on 2027-01-01, an order for 200 Medved's Saga showed 400,000 gold, i.e. poe2db's 2,000 per item received. That is the default `gold_fee_basis: per_unit_received` (`per_order` exists only in case GGG changes it).
 
 ## How opportunities are classified
 
