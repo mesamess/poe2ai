@@ -22,12 +22,12 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
   return (
     <div className="stack">
       <div className="kpis">
-        <Kpi label="Finished trades" value={s?.n ?? 0}
-          sub={<>{avgPerTrade != null && <span title="Average realized profit per finished trade">avg <b className={avgPerTrade >= 0 ? 'good' : 'bad'}>{avgPerTrade >= 0 ? '+' : ''}{fmt(avgPerTrade, 1)}<Icon cur={cur} id="divine" size={14} /></b> / trade</span>}
-            {[s?.open ? `${s.open} in progress` : '', s?.drafts ? `${s.drafts} draft${s.drafts > 1 ? 's' : ''}` : ''].filter(Boolean).map(x => <div key={x}>{x}</div>)}</>} />
+        <Kpi label="Finished trades" value={<span className="kpi-big">{s?.n ?? 0}</span>}
+          sub={<div className="kpi-sub-lg">{avgPerTrade != null && <span title="Average realized profit per finished trade">avg <b className={`amt ${avgPerTrade >= 0 ? 'good' : 'bad'}`}>{avgPerTrade >= 0 ? '+' : ''}{fmt(avgPerTrade, 1)}<Icon cur={cur} id="divine" size={18} /></b>/ trade</span>}
+            {[s?.open ? `${s.open} in progress` : '', s?.drafts ? `${s.drafts} draft${s.drafts > 1 ? 's' : ''}` : ''].filter(Boolean).map(x => <div key={x}>{x}</div>)}</div>} />
         <Kpi label="Realized profit" value={<span className="qc kpi-big">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<Icon cur={cur} id="divine" size={34} /><span className="kpi-name">{name(cur, 'divine')}</span></span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'}
           sub={<span className="kpi-split"><span>total profit, all time</span>
-            <span title="Realized profit from trades finished today (local time)">today <b className={today >= 0 ? 'good' : 'bad'}>{today >= 0 ? '+' : ''}{fmt(today, 1)}<Icon cur={cur} id="divine" size={14} /></b></span></span>} />
+            <span title="Realized profit from trades finished today (local time)">today <b className={`amt ${today >= 0 ? 'good' : 'bad'}`}>{today >= 0 ? '+' : ''}{fmt(today, 1)}<Icon cur={cur} id="divine" size={16} /></b></span></span>} />
         <ProfitChart items={trades.data?.items ?? []} />
         <Kpi label="Gold spent" value={<span title={GOLD_HELP}>{s?.has_gold_fees === false ? '—' : goldText(s?.gold_spent ?? 0, s?.gold_unknown_legs)}</span>}
           sub={s?.has_gold_fees === false ? 'fee list not loaded yet: run a scan' : 'worked out from the Currency Exchange fee list'} />

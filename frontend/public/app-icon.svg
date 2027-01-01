@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0d1117"/>
+  <rect x="72" y="72" width="368" height="368" rx="56" fill="#161b22" stroke="#c8a45c" stroke-width="10"/>
+  <text x="256" y="200" text-anchor="middle" font-family="Noto Sans, Liberation Sans, Arial, sans-serif" font-weight="700" font-size="72" fill="#d7dde4">PoE2</text>
+  <text x="256" y="360" text-anchor="middle" font-family="Noto Sans, Liberation Sans, Arial, sans-serif" font-weight="800" font-size="160" fill="#c8a45c">AI</text>
+</svg>

@@ -160,3 +160,10 @@ nav button { white-space: nowrap; }
 .kpi-split > span { white-space: nowrap; }
 .repeat-check { border: 1px solid var(--border); border-left: 3px solid var(--good, #4caf50); background: var(--panel2); border-radius: 6px; padding: 8px 10px; margin: 0 0 10px; display: grid; gap: 3px; }
 .repeat-check.warn { border-left-color: var(--warn, #e0a030); }
+/* an amount followed by its currency icon: centred on the text, with a space on each side */
+.amt { display: inline-flex; align-items: center; gap: 4px; margin: 0 2px; vertical-align: middle; }
+.amt .icon { margin: 0; }
+.kpi-sub-lg { font-size: 14px; line-height: 1.6; color: var(--muted); }
+.kpi-sub-lg > span { display: inline-flex; align-items: center; gap: 4px; }
+.kpi-split .amt { margin-left: 4px; }
+.kpi-sub-lg > span { white-space: nowrap; }

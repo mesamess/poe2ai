@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import mimetypes
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -591,6 +592,7 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
 
     # ------------------------------------------------------------- frontend
     dist = ROOT_DIR / "frontend" / "dist"
+    mimetypes.add_type("application/manifest+json", ".webmanifest")   # PWA manifest
     if dist.exists():
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
