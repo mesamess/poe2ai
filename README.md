@@ -12,8 +12,10 @@ need, what will it likely return, and how sure are we?*
 > [docs/RESEARCH.md](docs/RESEARCH.md).
 
 **Hosted read-only dashboard:** https://mesamess.github.io/poe2ai/ refreshes hourly via GitHub Actions
-(Overview, Opportunities, Market, Analytics). The trade journal, route planner, game-log watcher and on-demand scans only
-exist in the local app.
+(Overview, Opportunities, Market, Analytics, Journal). Its journal keeps your trades **in your browser only**
+(localStorage: nothing is uploaded, no sync between devices; use *Export backup* / *Import backup*), priced from the hourly
+`data/journal-market.json`. It can re-price a repeated route only while that route is listed. The route planner,
+game-log watcher and on-demand scans only exist in the local app.
 
 ## Quick start
 

@@ -167,3 +167,4 @@ nav button { white-space: nowrap; }
 .kpi-sub-lg > span { display: inline-flex; align-items: center; gap: 4px; }
 .kpi-split .amt { margin-left: 4px; }
 .kpi-sub-lg > span { white-space: nowrap; }
+.local-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 0 8px; }

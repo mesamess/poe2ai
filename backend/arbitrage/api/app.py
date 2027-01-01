@@ -506,6 +506,21 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
             repo.link_game_events(tid, vals["started_at"] - 60, (vals.get("finished_at") or time.time()) + 60)
         return {"id": tid, **_clean(_trade_out(repo.trades(tid)[0]))}
 
+    @app.get("/api/journal/market")
+    def journal_market() -> dict[str, Any]:
+        """What a browser-side journal needs to price and total trades like the server does
+        (the hosted page stores trades in the browser): values, pair rates, gold fees, model knobs."""
+        st = state_or_404()
+        m = cfg.model
+        return _clean({
+            "epoch": st.epoch, "ex_per_div": st.ex_per_div,
+            "values": {k: round(v, 6) for k, v in st.consensus.values.items()},
+            # "from>to": [vwap, half_spread, pair value (ex) that hour]
+            "edges": {f"{a}>{b}": [e.vwap, round(e.half_spread, 6), round(e.value_ex, 2)] for (a, b), e in st.graph.edges.items()},
+            "gold_fees": repo.gold_fees(), "gold_fee_basis": m.gold_fee_basis,
+            "model": {"impact_k": m.impact_k, "base_half_spread": m.base_half_spread},
+        })
+
     @app.get("/api/trades")
     def get_trades() -> dict[str, Any]:
         fees = repo.gold_fees()

@@ -1,4 +1,4 @@
-import { LOCAL_ONLY, STATIC, staticGet } from './staticApi'
+import { STATIC, staticGet, staticWrite } from './staticApi'
 export type CurrencyMeta = { name: string; icon?: string | null; category?: string }
 export type CurrencyMap = Record<string, CurrencyMeta>
 
@@ -37,13 +37,11 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Json = any
 
-const readOnly = () => Promise.reject(new Error(LOCAL_ONLY))
-
 export const api = STATIC ? {
   get: <T = Json>(url: string) => staticGet(url) as Promise<T>,
-  post: <T = Json>(_url: string, _body?: unknown): Promise<T> => readOnly(),
-  put: <T = Json>(_url: string, _body?: unknown): Promise<T> => readOnly(),
-  del: <T = Json>(_url: string): Promise<T> => readOnly(),
+  post: <T = Json>(url: string, body?: unknown) => staticWrite('POST', url, body) as Promise<T>,
+  put: <T = Json>(url: string, body?: unknown) => staticWrite('PUT', url, body) as Promise<T>,
+  del: <T = Json>(url: string) => staticWrite('DELETE', url) as Promise<T>,
 } : {
   get: <T = Json>(url: string) => req<T>(url),
   post: <T = Json>(url: string, body?: unknown) =>
@@ -55,15 +53,17 @@ export const api = STATIC ? {
 
 /** What the "log a trade" dialog starts from: an opportunity, an existing journal trade, or nothing. */
 /** repeat: start a new trade on a route you traded before, re-priced on the latest snapshot (listed or not) */
-export type TradeDraft = { opp?: Opportunity; oppKey?: string; trade?: Json; cur?: CurrencyMap; repeat?: { route: string[]; units?: number } }
+export type TradeDraft = { opp?: Opportunity; oppKey?: string; trade?: Json; cur?: CurrencyMap; repeat?: { route: string[]; units?: number; last?: { give: number | null; get: number | null }[] } }
 
 /** A past trade as a "repeat this route" draft: its route (from the steps) and starting size, or null if it isn't a round trip. */
-export function repeatOf(t: Json | null | undefined): { route: string[]; units?: number } | null {
+export function repeatOf(t: Json | null | undefined): TradeDraft['repeat'] | null {
   const legs = t?.legs ?? []
   const route: string[] = legs.length ? [...legs.map((l: Json) => l.give_currency), legs[legs.length - 1].get_currency] : (t?.route ?? [])
   if (route.length < 3 || route[0] !== route[route.length - 1] || route.some(c => !c)) return null
   const units = Number(legs[0]?.give_qty ?? t?.amount_in)
-  return { route, units: units > 0 ? units : undefined }
+  // what you gave/received last time, shown as hints when the route can't be re-priced
+  const last = legs.map((l: Json) => ({ give: l.give_qty ?? null, get: l.get_qty ?? null }))
+  return { route, units: units > 0 ? units : undefined, last: last.length ? last : undefined }
 }
 /** The most recent non-draft trade that was a round trip. */
 export const lastRepeatable = (items: Json[] = []) =>

@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { lastRepeatable, repeatOf, type CurrencyMap, type Json, type Leg, type Opportunity, type TradeDraft } from '../api'
 import { FLAG_HELP, GOLD_HELP, ago, compact, fmt, goldText, minutes, name, pct } from '../format'
-import { useData, useEscape, usePersisted } from '../useData'
 import { STATIC } from '../staticApi'
+import { useData, useEscape, usePersisted } from '../useData'
 import { Plot } from '../components/Plot'
 import { Table, type Column } from '../components/Table'
 import { Bar, Card, CurName, ErrorBox, Flag, Kpi, Loading, Ratio, RouteView, StatusBadge, TierBadge, confTone } from '../components/ui'
@@ -31,11 +31,11 @@ export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; op
   q.set('include_theoretical', String(theo))
   const { data, error, loading } = useData<Json>(`/api/opportunities?${q}`, 60000, [epoch])
   const cur: CurrencyMap = data?.currencies ?? {}
-  const myTrades = useData<Json>(STATIC ? null : '/api/trades', 0, [epoch])
+  const myTrades = useData<Json>('/api/trades', 0, [epoch])
   const lastRep = lastRepeatable(myTrades.data?.items)
 
   const columns: Column<Opportunity>[] = useMemo(() => [
-    ...(STATIC ? [] : [{ key: 'log', label: '', title: 'Log a trade you made on this route',
+    ...([{ key: 'log', label: '', title: 'Log a trade you made on this route',
       render: o => <button className="plus" title="Log a trade on this route" onClick={e => { e.stopPropagation(); logTrade({ oppKey: o.key, cur }) }}>+</button> } as Column<Opportunity>]),
     { key: 'route', label: 'Trading route', render: o => <RouteView cur={cur} route={o.route} />, value: o => o.key },
     { key: 'start', label: 'Start / end', render: o => <CurName cur={cur} id={o.start} />, value: o => o.start },
@@ -66,7 +66,7 @@ export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; op
     <div className="stack">
       <Card title="Arbitrage opportunities" right={<span className="row gap"><span className="muted">{data ? `${data.total} shown · snapshot ${Math.round(data.age_minutes)} min old` : ''}</span>
         {lastRep && <button onClick={() => logTrade({ repeat: repeatOf(lastRep)!, cur })}
-          title={`Start a new trade on the route you used last (${repeatOf(lastRep)!.route.map(c => name(cur, c)).join(' → ')}), re-priced on the latest hour even if it's no longer listed`}>↻ Repeat last route</button>}</span>}>
+          title={`Start a new trade on the route you used last (${repeatOf(lastRep)!.route.map(c => name(cur, c)).join(' → ')}), ${STATIC ? 're-priced if it is in the latest list' : 're-priced on the latest hour even if it\'s no longer listed'}`}>↻ Repeat last route</button>}</span>}>
         <div className="filters">
           <select value={tier} onChange={e => setTier(e.target.value)}>
             <option value="">All tradable tiers</option><option value="high_confidence">High confidence</option>
@@ -138,7 +138,7 @@ export function OpportunityDetail({ oppKey, onClose, logTrade }: { oppKey: strin
     <div className="drawer-back" onClick={onClose}>
       <aside className="drawer" onClick={e => e.stopPropagation()}>
         <header className="drawer-h"><h2>Opportunity details</h2>
-          <div className="row gap">{o && !STATIC && <button className="primary" onClick={() => logTrade({ opp: o, oppKey: o.key, cur })}>+ Log a trade on this route</button>}
+          <div className="row gap">{o && <button className="primary" onClick={() => logTrade({ opp: o, oppKey: o.key, cur })}>+ Log a trade on this route</button>}
             <button onClick={onClose}>✕</button></div></header>
         <ErrorBox error={error} />
         {!o ? <Loading /> : (

@@ -53,7 +53,7 @@ export function MobileApp({ onDesktop }: { onDesktop: () => void }) {
         <footer className="m-foot">
           <button className="m-link" onClick={onDesktop}>Switch to desktop view</button>
           <p>Indicative estimates from public Currency Exchange data. Not financial advice.
-            {STATIC && <> Journal and route planner: run the app locally (<a href="https://github.com/mesamess/poe2ai#quick-start">README</a>).</>}</p>
+            {STATIC && <> Trade journal: switch to desktop view (saved in this browser). Route planner: run the app locally (<a href="https://github.com/mesamess/poe2ai#quick-start">README</a>).</>}</p>
         </footer>
       </main>
 

@@ -39,3 +39,8 @@ def test_route_check_needs_data_and_a_round_trip(tmp_path):
         r = c.get("/api/route/check", params={"route": "divine>chaos>divine"}).json()
         assert r["ok"] is False and "scan" in r["reason"]
         assert c.get("/api/route/check", params={"route": "divine>chaos>divine", "units": 0}).status_code == 422
+
+
+def test_journal_market_needs_data(tmp_path):
+    with make_client(tmp_path) as c:
+        assert c.get("/api/journal/market").status_code == 503

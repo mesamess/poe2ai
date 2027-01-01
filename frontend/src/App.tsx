@@ -16,7 +16,8 @@ import { RoutePlanner } from './pages/RoutePlanner'
 const ALL_TABS = ['Overview', 'Opportunities', 'Market', 'Analytics', 'Route planner', 'Journal'] as const
 type Tab = (typeof ALL_TABS)[number]
 // the hosted page is read-only: no route planner (server-side maths) and no journal (your own trades)
-const TABS: readonly Tab[] = STATIC ? ['Overview', 'Opportunities', 'Market', 'Analytics'] : ALL_TABS
+// the hosted page has no server: no route planner; its journal is kept in the browser (localJournal.ts)
+const TABS: readonly Tab[] = STATIC ? ['Overview', 'Opportunities', 'Market', 'Analytics', 'Journal'] : ALL_TABS
 
 export default function App({ onMobile }: { onMobile?: () => void } = {}) {
   const [tab, setTab] = useState<Tab>(() => (TABS.find(t => t === decodeURIComponent(location.hash.slice(1))) ?? 'Overview'))

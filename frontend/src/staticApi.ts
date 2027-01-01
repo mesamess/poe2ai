@@ -4,6 +4,7 @@
  * The URL → file table must match FIXED in backend/arbitrage/export.py.
  */
 import type { Json } from './api'
+import { deleteTrade, listTrades, saveTrade } from './localJournal'
 
 export const STATIC = import.meta.env.VITE_STATIC === '1'
 const BASE = `${import.meta.env.BASE_URL}data/`
@@ -18,6 +19,7 @@ const FIXED: Record<string, string> = {
   '/api/analytics/movers': 'analytics-movers.json',
   '/api/market/cross-source?min_discrepancy=15&limit=60': 'market-cross-source.json',
   '/api/market/anomalies?limit=60': 'market-anomalies.json',
+  '/api/journal/market': 'journal-market.json',        // also read directly by localJournal.ts
 }
 
 export const LOCAL_ONLY = 'Not available on the hosted read-only page: run the app locally (./run.sh) for this.'
@@ -69,10 +71,25 @@ async function marketCurrencies(q: URLSearchParams): Promise<Json> {
   return { ...all, items: all.items.filter((r: Json) => r.volume_ex >= minVol && (!cat || r.category === cat)) }
 }
 
+/** Repeat a past route on the hosted page: the latest listing if the route is in it; re-pricing an unlisted
+ *  route needs the cost model, which only the local app runs. */
+async function routeCheck(q: URLSearchParams): Promise<Json> {
+  const key = q.get('route') ?? ''
+  const all = await staticFile('opportunities.json')
+  const o = all.items.find((x: Json) => x.key === key)
+  if (o) {
+    try { return { ok: true, listed: true, key, opportunity: (await staticFile(`opportunity/${safe(key)}.json`)).opportunity } }
+    catch { return { ok: true, listed: true, key, opportunity: o } }
+  }
+  return { ok: false, listed: false, key, reason: 'It isn\'t in the latest list, and re-pricing an unlisted route needs the local app. Your route is filled in, with the amounts from last time as grey hints.' }
+}
+
 export async function staticGet(url: string): Promise<Json> {
   if (FIXED[url]) return staticFile(FIXED[url])
   const [path, qs = ''] = url.split('?')
   const q = new URLSearchParams(qs)
+  if (path === '/api/trades') return listTrades()                       // this browser's own journal
+  if (path === '/api/route/check') return routeCheck(q)
   try {
     if (path === '/api/opportunities') return await opportunities(q)
     if (path === '/api/opportunities/detail') return await withCurrencies(`opportunity/${safe(q.get('key') ?? '')}.json`)
@@ -88,5 +105,15 @@ export async function staticGet(url: string): Promise<Json> {
     }
     throw e
   }
+  throw new Error(LOCAL_ONLY)
+}
+
+/** Writes on the hosted page: only the journal, stored in this browser. */
+const tradeId = (url: string) => { const m = url.match(/^\/api\/trades\/(\d+)$/); return m ? Number(m[1]) : null }
+export async function staticWrite(method: 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown): Promise<Json> {
+  const id = tradeId(url)
+  if (method === 'POST' && url === '/api/trades') return saveTrade(body)
+  if (method === 'PUT' && id != null) return saveTrade(body, id)
+  if (method === 'DELETE' && id != null) return deleteTrade(id)
   throw new Error(LOCAL_ONLY)
 }

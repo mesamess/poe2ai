@@ -1,14 +1,16 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState, useRef } from 'react'
 import { api, type Json, type TradeDraft, repeatOf, lastRepeatable } from '../api'
 import { GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct } from '../format'
 import { useData, usePersisted } from '../useData'
+import { STATIC } from '../staticApi'
+import { exportJournal, importJournal } from '../localJournal'
 import { Card, CurName, ErrorBox, Icon, Kpi, Ratio, RouteView } from '../components/ui'
 import { Plot } from '../components/Plot'
 
 export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDraft) => void }) {
   const trades = useData<Json>('/api/trades', 60000, [rev])
-  const watch = useData<Json>('/api/watchlist', 120000)
-  const alerts = useData<Json>('/api/alerts', 120000)
+  const watch = useData<Json>(STATIC ? null : '/api/watchlist', 120000)
+  const alerts = useData<Json>(STATIC ? null : '/api/alerts', 120000)
   const [open, setOpen] = useState<number | null>(null)
   const s = trades.data?.summary
   const cal = s?.calibration
@@ -18,7 +20,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
   const avgPerTrade = finished.length ? finished.reduce((a: number, t: Json) => a + t.profit_div, 0) / finished.length : null
   const startOfDay = new Date().setHours(0, 0, 0, 0)
   const today = finished.filter((t: Json) => Date.parse(t.finished_at ?? t.created_at) >= startOfDay).reduce((a: number, t: Json) => a + t.profit_div, 0)
-  const cur = watch.data?.currencies ?? {}
+  const cur = watch.data?.currencies ?? trades.data?.currencies ?? {}
   return (
     <div className="stack">
       <div className="kpis">
@@ -36,15 +38,16 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
           sub={cal?.n_steps ? `model assumed ${pct(cal.median_model_cost, 2)} · ${cal.verdict}` : 'log trades to calibrate the model'}
           tone={cal?.verdict === 'model too optimistic' ? 'bad' : cal?.verdict === 'model about right' ? 'good' : undefined} />
       </div>
-      {cal?.suggested_base_half_spread != null && (
+      {!STATIC && cal?.suggested_base_half_spread != null && (
         <div className="banner">Based on {cal.n_steps} logged steps, set <code>model.base_half_spread: {cal.suggested_base_half_spread}</code> in config.yaml
           so the scanner's cost estimates match what you actually pay.</div>)}
 
       <Card title="Trades" right={<span className="row gap">
         {lastRep && <button onClick={() => logTrade({ repeat: repeatOf(lastRep)!, cur })}
-          title="Start a new trade on the route you used last, re-priced on the latest hour (even if it's no longer listed)">↻ Repeat last route</button>}
+          title={STATIC ? 'Start a new trade on the route you used last (re-priced if it is in the latest list; otherwise your last amounts are shown as hints)' : 'Start a new trade on the route you used last, re-priced on the latest hour (even if it\'s no longer listed)'}>↻ Repeat last route</button>}
         <button className="primary" onClick={() => logTrade({})}>+ Log a trade</button></span>}>
         <ErrorBox error={trades.error} />
+        {STATIC && <BrowserStorageNote onImported={trades.reload} />}
         <p className="muted small">Tip: use the <b>+</b> button on a row in Opportunities to log a trade with its route filled in.</p>
         <div className="table-wrap"><table className="grid compact">
           <thead><tr><th>When</th><th>Route</th><th></th><th className="r">In</th><th className="r">Out</th><th className="r">Profit</th>
@@ -104,7 +107,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
         </table></div>
       </Card>
 
-      <div className="cols">
+      {!STATIC && <div className="cols">
         <Card title="Watchlist" right={<span className="muted">star currencies in the Market tab</span>}>
           <table className="grid compact"><thead><tr><th>Currency</th><th className="r">Value (div)</th><th className="r">In live opps</th><th></th></tr></thead>
             <tbody>{(watch.data?.items ?? []).map((w: Json) => (
@@ -119,7 +122,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
             {(alerts.data?.items ?? []).length === 0 && <tr><td className="muted">No alerts yet.</td></tr>}
           </tbody></table>
         </Card>
-      </div>
+      </div>}
     </div>
   )
 }
@@ -198,6 +201,42 @@ function ProfitChart({ items }: { items: Json[] }) {
             {{ hour: 'H', day: 'D', week: 'W' }[b]}</button>)}</span></div>
       {!series ? <div className="kpi-s">finish a trade to start the chart</div>
         : <Plot height={62} data={data} layout={layout} config={CHART_CONFIG} />}
+    </div>
+  )
+}
+
+/** Hosted page only: the journal lives in this browser, so offer a backup file (and say so plainly). */
+function BrowserStorageNote({ onImported }: { onImported: () => void }) {
+  const [msg, setMsg] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const download = () => {
+    const { name, text, count } = exportJournal()
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+    a.download = name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    setMsg(`Saved ${count} trade${count === 1 ? '' : 's'} to ${name}.`)
+  }
+  const upload = async (f: File | undefined) => {
+    if (!f) return
+    try {
+      const { added, skipped } = importJournal(await f.text())
+      setMsg(`Imported ${added} trade${added === 1 ? '' : 's'}${skipped ? ` (${skipped} already here or unreadable, skipped)` : ''}.`)
+      onImported()
+    } catch (e) { setMsg((e as Error).message) }
+    if (fileRef.current) fileRef.current.value = ''
+  }
+  return (
+    <div className="banner local-note">
+      <span>Your trades are saved <b>in this browser only</b>: nothing is uploaded. They don't sync to other devices, and
+        clearing this site's data deletes them, so export a backup now and then.</span>
+      <span className="row gap nowrap">
+        <button onClick={download}>Export backup</button>
+        <button onClick={() => fileRef.current?.click()}>Import backup</button>
+        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={e => upload(e.target.files?.[0])} />
+      </span>
+      {msg && <span className="small">{msg}</span>}
     </div>
   )
 }

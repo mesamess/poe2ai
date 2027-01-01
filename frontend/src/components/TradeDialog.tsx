@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type CurrencyMap, type Json, type Opportunity, type TradeDraft } from '../api'
 import { compact, fmt, hm, name, pct } from '../format'
 import { useEscape } from '../useData'
+import { STATIC } from '../staticApi'
+import { saveTradeNow } from '../localJournal'
 import { CurName, ErrorBox, Icon, Ratio, RouteView } from './ui'
 
 type Step = {
@@ -72,7 +74,8 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
     const rep = draft.repeat
     if (t || !rep) return
     const fallback = { route: rep.route } as Opportunity
-    setOpp(fallback); setSteps(stepsFrom({}, fallback))
+    const lastHints = (ss: Step[]) => ss.map((s, i) => ({ ...s, plan_give: rep.last?.[i]?.give ?? undefined, plan_get: rep.last?.[i]?.get ?? undefined }))
+    setOpp(fallback); setSteps(lastHints(stepsFrom({}, fallback)))
     const q = `route=${encodeURIComponent(rep.route.join('>'))}${rep.units ? `&units=${rep.units}` : ''}`
     api.get(`/api/route/check?${q}`).then(d => {
       setCheck(d); setExtraCur(c => ({ ...d.currencies, ...c }))
@@ -81,7 +84,7 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
       setOpp(o); setSteps(stepsFrom({}, o))
     }).catch(e => setCheck({ ok: false, reason: (e as Error).message }))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { api.get('/api/game/status').then(setGame).catch(() => {}) }, [])
+  useEffect(() => { if (!STATIC) api.get('/api/game/status').then(setGame).catch(() => {}) }, [])
   useEffect(() => {          // default times: game-log burst if there is one, else "just now"
     if (t || started) return
     const sug = game?.suggestion
@@ -176,7 +179,9 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
     const flush = () => {
       if (done.current || !draftable || !dirty.current || !latest.current.hasContent) return
       const id = draftId.current
-      fetch(id ? `/api/trades/${id}` : '/api/trades', { method: id ? 'PUT' : 'POST', keepalive: true,
+      if (STATIC) {                                  // hosted page: the journal is in this browser, save synchronously
+        try { const r = saveTradeNow(latest.current.body, id ?? undefined); draftId.current = r.id } catch { /* storage full */ }
+      } else fetch(id ? `/api/trades/${id}` : '/api/trades', { method: id ? 'PUT' : 'POST', keepalive: true,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(latest.current.body) }).catch(() => {})
       dirty.current = false
     }
