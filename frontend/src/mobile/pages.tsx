@@ -248,8 +248,8 @@ export function MMarket({ epoch, openCur }: { epoch?: number; openCur: (c: strin
       {!data ? <Loading /> : (
         <div className="m-list">{rows.slice(0, shown).map(r => (
           <button key={r.id} className="m-row" onClick={() => openCur(r.id)}>
-            <span className="m-row-name"><Icon cur={cur} id={r.id} size={24} /><span>{r.name}<small>{compact(r.volume_ex)} ex/h</small></span></span>
-            <span className="m-row-right"><b>{fmtSig(r.value_div, 3)} div</b>
+            <span className="m-row-name"><Icon cur={cur} id={r.id} size={24} /><span>{r.name}<small className="amt">{compact(r.volume_ex)}<Icon cur={cur} id="exalted" size={13} />/h</small></span></span>
+            <span className="m-row-right"><b><Amt cur={cur} id="divine" v={r.value_div} d={3} size={16} fmtFn={fmtSig} /></b>
               <small className={r.change_24h == null ? 'muted' : r.change_24h >= 0 ? 'good' : 'bad'}>{r.change_24h == null ? '—' : `${signedPct(r.change_24h)} 24h`}</small></span>
           </button>))}
         </div>
@@ -269,13 +269,13 @@ export function MCurrencySheet({ cid, onClose }: { cid: string; onClose: () => v
       {!data ? (!error && <Loading />) : (
         <>
           <div className="m-card m-grid2">
-            <Stat label="Value" value={`${fmtSig(data.value_div, 4)} div`} sub={`${fmtSig(data.value_ex, 5)} ex`} />
-            <Stat label="Traded / hour" value={`${compact(data.volume_ex)} ex`} />
+            <Stat label="Value" value={<Amt cur={cur} id="divine" v={data.value_div} d={4} size={20} fmtFn={fmtSig} />} sub={<Amt cur={cur} id="exalted" v={data.value_ex} d={5} size={14} fmtFn={fmtSig} />} />
+            <Stat label="Traded / hour" value={<span className="amt">{compact(data.volume_ex)}<Icon cur={cur} id="exalted" size={20} /></span>} />
             <Stat label="Change (chart)" value={signedPct(s?.change_pct)} tone={(s?.change_pct ?? 0) >= 0 ? 'good' : 'bad'} />
             <Stat label="Daily volatility" value={pct(s?.volatility_daily)} />
           </div>
           {data.history.scout_hourly.length + data.history.consensus.length > 1 && (
-            <Section title="Price (Exalted)">
+            <Section title={<span className="amt">Price (<Icon cur={cur} id="exalted" size={15} />)</span>}>
               <div className="m-card m-plot">
                 <Plot height={220} config={M_PLOT_CONFIG} layout={mPlotLayout({ hovermode: 'x' })} data={[
                   { x: data.history.scout_hourly.map((p: Json) => p.t), y: data.history.scout_hourly.map((p: Json) => p.v), type: 'scatter', mode: 'lines', line: { color: '#58a6ff' }, name: 'hourly' },
@@ -287,7 +287,7 @@ export function MCurrencySheet({ cid, onClose }: { cid: string; onClose: () => v
           <Section title={`Sell 1 ${data.name} for…`}>
             <div className="m-list">{[...data.pairs].sort((a: Json, b: Json) => b.residual_pct - a.residual_pct).map((p: Json) => (
               <div key={p.counterpart} className="m-row">
-                <span className="m-row-name"><Icon cur={cur} id={p.counterpart} size={22} /><span>{name(cur, p.counterpart)}<small>{compact(p.value_ex)} ex/h</small></span></span>
+                <span className="m-row-name"><Icon cur={cur} id={p.counterpart} size={22} /><span>{name(cur, p.counterpart)}<small className="amt">{compact(p.value_ex)}<Icon cur={cur} id="exalted" size={13} />/h</small></span></span>
                 <span className="m-row-right"><b>{fmtSig(p.rate, 5)}</b>
                   <small className={p.residual_pct > 5 ? 'good' : p.residual_pct < -5 ? 'bad' : 'muted'}>{signedPct(p.residual_pct)} vs fair</small></span>
               </div>))}

@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 
 export type Column<T> = {
   key: string
-  label: string
+  label: ReactNode
   value?: (row: T) => number | string | null | undefined
   render?: (row: T) => ReactNode
   align?: 'left' | 'right' | 'center'

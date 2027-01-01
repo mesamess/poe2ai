@@ -13,7 +13,7 @@ export const Stat = ({ label, value, sub, tone }: { label: ReactNode; value: Rea
   </div>
 )
 
-export const Section = ({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) => (
+export const Section = ({ title, right, children }: { title: ReactNode; right?: ReactNode; children: ReactNode }) => (
   <section className="m-section">
     <header><h2>{title}</h2>{right}</header>
     {children}

@@ -66,8 +66,8 @@ export const GoldIcon = ({ size = 18 }: { size?: number }) =>
   <img src={`${import.meta.env.BASE_URL}gold.webp`} alt="gold" title="gold" width={size} height={size} className="icon" />
 
 /** An amount with its currency icon after it, e.g. "12.5 [Divine]"; hover shows the name. */
-export const Amt = ({ cur, id, v, d = 2, size = 18 }: { cur: CurrencyMap; id: string; v: number | null | undefined; d?: number; size?: number }) =>
-  <span className="amt" title={v == null ? undefined : `${fmt(v, d)} ${cur[id]?.name ?? id}`}>{v == null ? '—' : fmt(v, d)}<Icon cur={cur} id={id} size={size} /></span>
+export const Amt = ({ cur, id, v, d = 2, size = 18, fmtFn = fmt }: { cur: CurrencyMap; id: string; v: number | null | undefined; d?: number; size?: number; fmtFn?: (v: number, d: number) => string }) =>
+  <span className="amt" title={v == null ? undefined : `${fmtFn(v, d)} ${cur[id]?.name ?? id}`}>{v == null ? '—' : fmtFn(v, d)}<Icon cur={cur} id={id} size={size} /></span>
 
 /** A gold amount ("1.2M" + coins); a trailing "+" when some steps have no known fee. */
 export const Gold = ({ v, unknown, size = 18 }: { v: number | null | undefined; unknown?: number; size?: number }) =>
