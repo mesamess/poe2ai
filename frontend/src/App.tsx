@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, type CurrencyMap, type Json, type TradeDraft } from './api'
 import { hm } from './format'
 import { useData } from './useData'
@@ -100,22 +100,16 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
   )
 }
 
-/** Site title: "PoE2 Arbitrage Intelligence"; hovering or clicking flashes the short form "PoE2 AI" for a moment. */
+/** Site title: "PoE2 AI" by default; hovering (or clicking/tapping) reveals "PoE2 Arbitrage Intelligence" until the pointer leaves. */
 function Brand({ onClick }: { onClick: () => void }) {
-  const [short, setShort] = useState(false)
-  const timer = useRef<number | undefined>(undefined)
-  const flash = () => {
-    setShort(true)
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setShort(false), 1200)
-  }
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const [full, setFull] = useState(false)
   return (
-    <a className={`brand${short ? ' short' : ''}`} href="#Overview" title="Go to Overview" onMouseEnter={flash}
-      onClick={e => { e.preventDefault(); flash(); onClick() }}>
+    <a className={`brand${full ? ' full' : ''}`} href="#Overview" title="Go to Overview"
+      onMouseEnter={() => setFull(true)} onMouseLeave={() => setFull(false)} onBlur={() => setFull(false)}
+      onClick={e => { e.preventDefault(); setFull(true); onClick() }}>
       {/* both forms sit in one grid cell: the long one keeps the width, so the tabs never jump */}
-      <span className="brand-long" aria-hidden={short}>PoE2 <span>Arbitrage Intelligence</span></span>
-      <span className="brand-short" aria-hidden={!short}>PoE2 <span>AI</span></span>
+      <span className="brand-short" aria-hidden={full}>PoE2 <span>AI</span></span>
+      <span className="brand-long" aria-hidden={!full}>PoE2 <span>Arbitrage Intelligence</span></span>
     </a>
   )
 }

@@ -124,9 +124,9 @@ tr.draft-row td { opacity: .8; }
 /* site title: the whole name after "PoE2" in the accent colour; "PoE2 AI" flashes on hover/click */
 .brand { display: inline-grid; }
 .brand > span { grid-area: 1 / 1; transition: opacity .25s ease; }
-.brand .brand-short { opacity: 0; }
-.brand.short .brand-long { opacity: 0; }
-.brand.short .brand-short { opacity: 1; }
+.brand .brand-long { opacity: 0; }
+.brand.full .brand-short { opacity: 0; }
+.brand.full .brand-long { opacity: 1; }
 /* Journal "Realized profit": large figure that fills the box */
 .kpi-big { font-size: 34px; line-height: 1.15; gap: 8px; margin-top: 6px; }
 .kpi-big .kpi-name { font-size: 20px; }
