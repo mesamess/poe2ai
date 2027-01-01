@@ -59,7 +59,6 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
       <header className="top">
         <Brand onClick={() => { setTab('Overview'); window.scrollTo(0, 0) }} />
         <nav>{TABS.map(t => <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>)}</nav>
-        <RateStrip h={s?.headline} />
         <div className="top-status">
           {s && <span className={`dot ${stale ? 'bad' : s.scanner?.last_error ? 'warn' : 'good'}`} />}
           <span className="muted" title="The Currency Exchange publishes one summary per hour, roughly 10–15 minutes after the hour ends.">
@@ -68,6 +67,7 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
             {s?.scanner?.running ? ' · scanning…' : ''}</span>
           {!STATIC && <button onClick={scanNow} disabled={s?.scanner?.running}>Scan now</button>}
         </div>
+        <RateStrip h={s?.headline} />
       </header>
       {(scanMsg || s?.scanner?.last_error || status.error) && (
         <div className="banner">{status.error ? `Backend unreachable: ${status.error}` : s?.scanner?.last_error ? `Last scan error: ${s.scanner.last_error}` : scanMsg}</div>

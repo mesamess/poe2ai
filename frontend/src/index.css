@@ -149,3 +149,8 @@ tr.draft-row td { opacity: .8; }
 nav { flex-wrap: nowrap; flex-shrink: 0; }
 nav button { white-space: nowrap; }
 .top-status { flex-shrink: 0; }
+/* header order: title · tabs · status (next to the tabs) · rates pinned to the right edge */
+.top .top-status { margin-left: 0; }
+.top .rate-strip { margin-left: auto; margin-right: 0; }
+.top { gap: 12px; }
+.top .rate-strip { gap: 10px; }
