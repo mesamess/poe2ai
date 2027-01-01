@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, type CurrencyMap, type Json, type TradeDraft } from './api'
 import { hm } from './format'
 import { useData } from './useData'
@@ -56,7 +56,7 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
   return (
     <div className="app">
       <header className="top">
-        <a className="brand" href="#Overview" title="Go to Overview" onClick={e => { e.preventDefault(); setTab('Overview'); window.scrollTo(0, 0) }}>PoE2 <span>Arbitrage</span> Intelligence</a>
+        <Brand onClick={() => { setTab('Overview'); window.scrollTo(0, 0) }} />
         <nav>{TABS.map(t => <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>)}</nav>
         <div className="top-status">
           {s && <span className={`dot ${stale ? 'bad' : s.scanner?.last_error ? 'warn' : 'good'}`} />}
@@ -97,5 +97,25 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
       {onMobile && <div className="mobile-switch"><button className="link" onClick={onMobile}>Switch to mobile view</button></div>}
       <footer className="muted small">Indicative estimates from public Currency Exchange digests (poe2scout · poe.ninja · poe2db). Not financial advice; fills are never guaranteed.</footer>
     </div>
+  )
+}
+
+/** Site title: "PoE2 Arbitrage Intelligence"; hovering or clicking flashes the short form "PoE2 AI" for a moment. */
+function Brand({ onClick }: { onClick: () => void }) {
+  const [short, setShort] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+  const flash = () => {
+    setShort(true)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setShort(false), 1200)
+  }
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  return (
+    <a className={`brand${short ? ' short' : ''}`} href="#Overview" title="Go to Overview" onMouseEnter={flash}
+      onClick={e => { e.preventDefault(); flash(); onClick() }}>
+      {/* both forms sit in one grid cell: the long one keeps the width, so the tabs never jump */}
+      <span className="brand-long" aria-hidden={short}>PoE2 <span>Arbitrage Intelligence</span></span>
+      <span className="brand-short" aria-hidden={!short}>PoE2 <span>AI</span></span>
+    </a>
   )
 }

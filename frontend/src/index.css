@@ -121,3 +121,9 @@ tr.draft-row td { opacity: .8; }
 .mini-seg button.on { color: var(--accent); border-color: var(--accent); }
 .live-timer { color: var(--warn); font-variant-numeric: tabular-nums; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* site title: the whole name after "PoE2" in the accent colour; "PoE2 AI" flashes on hover/click */
+.brand { display: inline-grid; }
+.brand > span { grid-area: 1 / 1; transition: opacity .25s ease; }
+.brand .brand-short { opacity: 0; }
+.brand.short .brand-long { opacity: 0; }
+.brand.short .brand-short { opacity: 1; }
