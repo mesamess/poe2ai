@@ -1,8 +1,9 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { api, type Json, type TradeDraft } from '../api'
 import { GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct } from '../format'
 import { useData } from '../useData'
-import { Card, CurName, ErrorBox, Kpi, Ratio, RouteView } from '../components/ui'
+import { Card, CurName, ErrorBox, Icon, Kpi, Ratio, RouteView } from '../components/ui'
+import { Plot } from '../components/Plot'
 
 export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDraft) => void }) {
   const trades = useData<Json>('/api/trades', 60000, [rev])
@@ -17,8 +18,8 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
       <div className="kpis">
         <Kpi label="Finished trades" value={s?.n ?? 0}
           sub={[s?.open ? `${s.open} in progress` : '', s?.drafts ? `${s.drafts} draft${s.drafts > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') || undefined} />
-        <Kpi label="Realized profit" value={<span className="qc">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<CurName cur={cur} id="divine" /></span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'} />
-        <Kpi label="Win rate" value={pct(s?.win_rate, 0)} />
+        <Kpi label="Realized profit" value={<span className="qc"><Icon cur={cur} id="divine" />{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<span className="kpi-name">{name(cur, 'divine')}</span></span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'} />
+        <ProfitChart items={trades.data?.items ?? []} />
         <Kpi label="Gold spent" value={<span title={GOLD_HELP}>{s?.has_gold_fees === false ? '—' : goldText(s?.gold_spent ?? 0, s?.gold_unknown_legs)}</span>}
           sub={s?.has_gold_fees === false ? 'fee list not loaded yet: run a scan' : 'worked out from the Currency Exchange fee list'} />
         <Kpi label="Actual vs expected" value={pct(s?.avg_vs_expected, 2)} sub="final amount vs the model at your size" />
@@ -104,6 +105,32 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
           </tbody></table>
         </Card>
       </div>
+    </div>
+  )
+}
+
+const CHART_CONFIG = { displayModeBar: false, staticPlot: false }
+
+/** Cumulative realized profit (div) over finished trades, in time order: replaces the win-rate box. */
+function ProfitChart({ items }: { items: Json[] }) {
+  const pts = items.filter(t => t.status === 'closed' && t.profit_div != null && (t.finished_at || t.created_at))
+    .map(t => ({ at: t.finished_at ?? t.created_at, p: t.profit_div as number }))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  // x = trade number (0 = start), so a handful of trades on the same day still reads as a line; hover shows the date
+  let run = 0
+  const ys = pts.length ? [0, ...pts.map(p => (run += p.p))] : []
+  const labels = pts.length ? ['start', ...pts.map(p => new Date(p.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }))] : []
+  const data = useMemo(() => [{ x: ys.map((_, i) => i), y: ys, text: labels, type: 'scatter', mode: 'lines+markers',
+    line: { color: run >= 0 ? '#3fb950' : '#f85149', width: 2 }, marker: { size: 5 }, fill: 'tozeroy',
+    fillcolor: run >= 0 ? 'rgba(63,185,80,.12)' : 'rgba(248,81,73,.12)',
+    hovertemplate: '%{text}<br>%{y:.1f} div total<extra></extra>' }], [JSON.stringify(ys)]) // eslint-disable-line react-hooks/exhaustive-deps
+  const layout = useMemo(() => ({ margin: { l: 28, r: 6, t: 4, b: 4 }, showlegend: false, hovermode: 'closest',
+    xaxis: { visible: false }, yaxis: { tickfont: { size: 9 }, nticks: 3, zeroline: true } }), [])
+  return (
+    <div className="kpi kpi-chart">
+      <div className="kpi-l">Profit over time</div>
+      {pts.length === 0 ? <div className="kpi-s">finish a trade to start the chart</div>
+        : <Plot height={62} data={data} layout={layout} config={CHART_CONFIG} />}
     </div>
   )
 }
