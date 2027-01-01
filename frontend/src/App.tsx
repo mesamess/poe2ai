@@ -121,7 +121,7 @@ function canDraw(text: string): boolean {
 }
 
 /** Site title: "AI by 爪乇丂卂爪乇丂丂" ("by mesamess" where those characters can't be drawn); hovering (or
- *  clicking/tapping) unwinds "AI" to "Arbitrage Intelligence" until the pointer leaves. */
+ *  clicking/tapping) unwinds it to just "Arbitrage Intelligence" until the pointer leaves. */
 function Brand({ onClick }: { onClick: () => void }) {
   const [full, setFull] = useState(false)
   const [by] = useState(() => (canDraw(BYLINE) ? BYLINE : 'mesamess'))
@@ -131,7 +131,7 @@ function Brand({ onClick }: { onClick: () => void }) {
       onClick={e => { e.preventDefault(); setFull(true); onClick() }}>
       {/* both forms sit in one grid cell: the long one keeps the width, so the tabs never jump */}
       <span className="brand-short" aria-hidden><span>AI</span> <small className="brand-by">by {by}</small></span>
-      <span className="brand-long" aria-hidden><span>Arbitrage Intelligence</span> <small className="brand-by">by {by}</small></span>
+      <span className="brand-long" aria-hidden><span>Arbitrage Intelligence</span></span>
     </a>
   )
 }
