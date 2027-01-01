@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, type CurrencyMap, type Json, type Opportunity, type TradeDraft } from '../api'
-import { fmt, hm, name, pct } from '../format'
+import { compact, fmt, hm, name, pct } from '../format'
 import { useEscape } from '../useData'
-import { CurName, ErrorBox, Ratio, RouteView } from './ui'
+import { CurName, ErrorBox, Icon, Ratio, RouteView } from './ui'
 
 type Step = {
   give_currency: string; give_qty: string; get_currency: string; get_qty: string
@@ -57,15 +57,30 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
   const [err, setErr] = useState<string | null>(null)
   const [pasteNote, setPasteNote] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const oppKey = t?.opportunity_key ?? draft.oppKey ?? draft.opp?.key
+  const [check, setCheck] = useState<Json>(null)                 // repeat: latest-snapshot re-pricing of the route
+  const oppKey = t?.opportunity_key ?? draft.oppKey ?? draft.opp?.key ?? (draft.repeat ? draft.repeat.route.join('>') : undefined)
 
   // Legs (the plan) only come with the detail endpoint
   useEffect(() => {
-    if (t || !oppKey || opp?.legs?.length) return
+    if (t || !oppKey || opp?.legs?.length || draft.repeat) return
     api.get(`/api/opportunities/detail?key=${encodeURIComponent(oppKey)}`).then(d => {
       setOpp(d.opportunity); setExtraCur(c => ({ ...d.currencies, ...c })); setSteps(stepsFrom({}, d.opportunity))
     }).catch(() => {})
   }, [oppKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Repeat a past route: re-price it on the latest hour even if the scan no longer lists it
+  useEffect(() => {
+    const rep = draft.repeat
+    if (t || !rep) return
+    const fallback = { route: rep.route } as Opportunity
+    setOpp(fallback); setSteps(stepsFrom({}, fallback))
+    const q = `route=${encodeURIComponent(rep.route.join('>'))}${rep.units ? `&units=${rep.units}` : ''}`
+    api.get(`/api/route/check?${q}`).then(d => {
+      setCheck(d); setExtraCur(c => ({ ...d.currencies, ...c }))
+      if (!d.ok) return
+      const o = { ...d.opportunity, legs: d.at_size?.completed ? d.at_size.legs : d.opportunity.legs } as Opportunity
+      setOpp(o); setSteps(stepsFrom({}, o))
+    }).catch(e => setCheck({ ok: false, reason: (e as Error).message }))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api.get('/api/game/status').then(setGame).catch(() => {}) }, [])
   useEffect(() => {          // default times: game-log burst if there is one, else "just now"
     if (t || started) return
@@ -109,7 +124,8 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
   }).filter(Boolean) as { currency: string; qty: number }[]
   const allDone = steps.every(s => num(s.give_qty) && num(s.get_qty) != null) && steps.every(s => s.get_currency)
   const profit = amountIn && amountOut != null ? amountOut - amountIn : null
-  const planIn = opp?.invested_units, planOut = opp?.expected_return_units
+  // plan totals follow the hints shown (for a repeat that's your last size, not the suggested size)
+  const planIn = steps[0]?.plan_give ?? opp?.invested_units, planOut = steps[steps.length - 1]?.plan_get ?? opp?.expected_return_units
 
   type Status = 'draft' | 'open' | 'closed'
   const body = (status: Status) => ({
@@ -205,6 +221,7 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
       <div className="modal" onClick={e => e.stopPropagation()}>
         <header className="drawer-h"><h2>{t ? (t.status === 'open' ? 'Finish trade' : t.status === 'draft' ? 'Continue draft' : 'Edit trade') : 'Log a trade'}</h2><button onClick={close}>✕</button></header>
         {route && <div className="pad-b"><RouteView cur={cur} route={route} /></div>}
+        {draft.repeat && !t && <RepeatCheck check={check} cur={cur} />}
         <p className="muted small">Type what you actually gave and received at each step. Grey numbers are the tool's plan
           {planIn ? ` (${fmt(planIn, 0)} ${name(cur, start)} in → ${fmt(planOut, 1)} out)` : ''}; they are hints, not values.
           Tip: Ctrl+C a currency stack in game and paste it into a quantity box.</p>
@@ -284,5 +301,26 @@ function CurrencyInput({ cur, value, onChange }: { cur: CurrencyMap; value: stri
         }} />
       <datalist id="currency-options">{options.map(([id, c]) => <option key={id} value={c.name} />)}</datalist>
     </>
+  )
+}
+
+/** What the latest hour says about a route you're repeating. An estimate from the hourly digest, not a quote. */
+function RepeatCheck({ check, cur }: { check: Json; cur: CurrencyMap }) {
+  if (!check) return <div className="repeat-check muted small">Re-pricing this route on the latest hour…</div>
+  if (!check.ok) return <div className="repeat-check warn small">Repeating a past route. {check.reason} You can still log it by hand.</div>
+  const o = check.opportunity, a = check.at_size
+  const line = (p: number, roi: number) => <b className={p > 0 ? 'good' : 'bad'}>{p > 0 ? '+' : ''}{fmt(p, 2)}<Icon cur={cur} id="divine" size={14} /> ({pct(roi, 1)})</b>
+  const start = o.route[0]
+  const good = (a?.completed ? a.net_profit_div : o.net_profit_div) > 0
+  return (
+    <div className={`repeat-check small ${good ? '' : 'warn'}`}>
+      <div><b>Repeating a past route</b> · {check.listed ? 'also in the current list' : 'not in the current list'} · latest-hour estimate, not a guaranteed price</div>
+      {a && (a.completed
+        ? <div>At your last size ({fmt(a.units, 0)} {name(cur, start)}): {line(a.net_profit_div, a.net_roi)}{a.gold ? ` · ≈${compact(a.gold)} gold` : ''}</div>
+        : <div className="bad">At your last size ({fmt(a.units, 0)} {name(cur, start)}) the route can't complete at the latest volumes.</div>)}
+      <div>{o.tier === 'theoretical' ? 'No profitable size at the latest rates' : <>Best size {fmt(o.invested_units, 0)} {name(cur, start)}: {line(o.net_profit_div, o.net_roi)}</>}
+        {' · '}confidence {fmt(o.confidence, 0)}</div>
+      {a?.completed && <div className="muted">Grey hints below are planned for your last size.</div>}
+    </div>
   )
 }

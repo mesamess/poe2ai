@@ -411,6 +411,13 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
         return _clean({"routes": [{**r.__dict__, "credible": r.credible} for r in rs], "currencies": names(),
                        "ex_per_div": st.ex_per_div})
 
+    @app.get("/api/route/check")
+    def route_check(route: str, units: float | None = Query(None, gt=0)) -> dict[str, Any]:
+        """Re-price a round trip on the latest snapshot ("divine>chaos>…>divine"), listed or not."""
+        nodes = [x for x in route.split(">") if x]
+        return _clean({**scanner.check_route(nodes, units), "currencies": names(),
+                       "ex_per_div": scanner.state.ex_per_div if scanner.state else None})
+
     # ------------------------------------------------------ watchlist/trades
     @app.get("/api/watchlist")
     def get_watchlist() -> dict[str, Any]:

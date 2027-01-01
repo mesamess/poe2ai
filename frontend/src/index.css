@@ -158,3 +158,5 @@ nav button { white-space: nowrap; }
 .kpi-split { display: flex; justify-content: space-between; gap: 8px; }
 .kpi-split { flex-direction: column; gap: 0; }
 .kpi-split > span { white-space: nowrap; }
+.repeat-check { border: 1px solid var(--border); border-left: 3px solid var(--good, #4caf50); background: var(--panel2); border-radius: 6px; padding: 8px 10px; margin: 0 0 10px; display: grid; gap: 3px; }
+.repeat-check.warn { border-left-color: var(--warn, #e0a030); }

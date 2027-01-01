@@ -54,4 +54,18 @@ export const api = STATIC ? {
 }
 
 /** What the "log a trade" dialog starts from: an opportunity, an existing journal trade, or nothing. */
-export type TradeDraft = { opp?: Opportunity; oppKey?: string; trade?: Json; cur?: CurrencyMap }
+/** repeat: start a new trade on a route you traded before, re-priced on the latest snapshot (listed or not) */
+export type TradeDraft = { opp?: Opportunity; oppKey?: string; trade?: Json; cur?: CurrencyMap; repeat?: { route: string[]; units?: number } }
+
+/** A past trade as a "repeat this route" draft: its route (from the steps) and starting size, or null if it isn't a round trip. */
+export function repeatOf(t: Json | null | undefined): { route: string[]; units?: number } | null {
+  const legs = t?.legs ?? []
+  const route: string[] = legs.length ? [...legs.map((l: Json) => l.give_currency), legs[legs.length - 1].get_currency] : (t?.route ?? [])
+  if (route.length < 3 || route[0] !== route[route.length - 1] || route.some(c => !c)) return null
+  const units = Number(legs[0]?.give_qty ?? t?.amount_in)
+  return { route, units: units > 0 ? units : undefined }
+}
+/** The most recent non-draft trade that was a round trip. */
+export const lastRepeatable = (items: Json[] = []) =>
+  [...items].filter(t => t.status !== 'draft' && repeatOf(t))
+    .sort((a, b) => Date.parse(b.started_at ?? b.created_at) - Date.parse(a.started_at ?? a.created_at))[0] ?? null

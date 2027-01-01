@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .alerts import Alerter
@@ -15,6 +16,7 @@ from .engine.crosssource import CrossSourceRow, compare, poe2db_valuations, rate
 from .engine.cycles import Cycle, find_cycles
 from .engine.graph import RateGraph, build_graph
 from .engine.opportunities import Opportunity, assign_families, evaluate_all, evaluate_cycle, rank_key
+from .engine.simulate import simulate
 from .engine.valuation import ConsensusValuation, consensus_values, core_fixed_values
 from .http import HttpClient, SourceError
 from .sources.models import Currency, ExchangeSnapshot, PairObservation, Valuation
@@ -405,6 +407,50 @@ class Scanner:
         if len(lags) < 3:
             return 720.0
         return float(min(3600.0, max(120.0, lags[len(lags) // 4])))   # 25th pct: our own polling inflates lags
+
+    def check_route(self, nodes: list[str], units: float | None = None) -> dict[str, Any]:
+        """Re-price a round trip (e.g. one you traded before) on the latest snapshot, whether or not the scan
+        listed it. Same model as the scan: spread + impact + lot sizes; still an estimate, not a quote."""
+        st = self.state
+        if st is None:
+            return {"ok": False, "reason": "No market data yet: run a scan first."}
+        if len(nodes) < 3 or nodes[0] != nodes[-1]:
+            return {"ok": False, "reason": "Only round trips (ending in the currency they start with) can be re-checked."}
+        cyc_nodes = tuple(nodes[:-1])
+        key = ">".join(nodes)
+        listed = next((o for o in st.opportunities if o["key"] == key), None)
+        missing = [f"{a} → {b}" for a, b in zip(nodes, nodes[1:]) if st.graph.edge(a, b) is None]
+        if missing:
+            return {"ok": False, "key": key, "listed": False,
+                    "reason": "No trades in the latest hour for: " + ", ".join(missing) + ". It can't be priced right now."}
+        opp = listed
+        if opp is None:
+            cfg = self.cfg
+            league = st.league
+            stability = {}
+            for (a, b), med in self.repo.pair_rate_medians(league, 24, before_epoch=st.epoch).items():
+                e = st.graph.edge(a, b)
+                if e:
+                    stability[(a, b)] = stability[(b, a)] = rate_deviation(e.vwap, med)
+            ctx = ConfidenceContext(snapshot_age_min=st.snapshot_age_min, stale_after_min=cfg.detection.stale_after_minutes,
+                                    suspicious_roi=cfg.detection.suspicious_roi, stability=stability)
+            log_edge = sum(math.log(st.graph.edge(a, b).vwap) for a, b in zip(nodes, nodes[1:]))
+            active = self.repo.active_tracking(league)
+            seen = active[key]["epochs_seen"] if key in active else 0
+            o = evaluate_cycle(Cycle(cyc_nodes, log_edge), st.graph, st.consensus.values, st.ex_per_div, cfg.model,
+                               cfg.detection, ctx, seen + 1, {c: x.category for c, x in st.currencies.items()},
+                               st.consensus.quote_bias)
+            if o is None:
+                return {"ok": False, "key": key, "listed": False, "reason": "Some currencies on this route have no value right now."}
+            opp = o.to_dict(st.ex_per_div)
+        out: dict[str, Any] = {"ok": True, "key": key, "listed": listed is not None, "opportunity": opp}
+        if units and units > 0:                                      # the size you traded last time
+            edges = [st.graph.edge(a, b) for a, b in zip(nodes, nodes[1:])]
+            r = simulate(edges, float(units), st.consensus.values, self.cfg.model)   # type: ignore[arg-type]
+            out["at_size"] = {"units": units, "net_profit_div": r.net_profit_ex / st.ex_per_div, "net_roi": r.net_roi,
+                              "completed": r.completed, "gold": r.gold, "gold_unknown_legs": r.gold_unknown_legs,
+                              "legs": [asdict(leg) for leg in r.legs]}
+        return out
 
     def next_snapshot_expected_at(self) -> float | None:
         if not self.state:

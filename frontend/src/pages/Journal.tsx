@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { api, type Json, type TradeDraft } from '../api'
+import { api, type Json, type TradeDraft, repeatOf, lastRepeatable } from '../api'
 import { GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct } from '../format'
 import { useData, usePersisted } from '../useData'
 import { Card, CurName, ErrorBox, Icon, Kpi, Ratio, RouteView } from '../components/ui'
@@ -12,6 +12,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
   const [open, setOpen] = useState<number | null>(null)
   const s = trades.data?.summary
   const cal = s?.calibration
+  const lastRep = lastRepeatable(trades.data?.items)
   // per-trade and today's figures, from finished trades (drafts and trades in progress excluded)
   const finished = (trades.data?.items ?? []).filter((t: Json) => t.status === 'closed' && t.profit_div != null)
   const avgPerTrade = finished.length ? finished.reduce((a: number, t: Json) => a + t.profit_div, 0) / finished.length : null
@@ -22,11 +23,11 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
     <div className="stack">
       <div className="kpis">
         <Kpi label="Finished trades" value={s?.n ?? 0}
-          sub={<>{avgPerTrade != null && <span title="Average realized profit per finished trade">avg <b className={avgPerTrade >= 0 ? 'good' : 'bad'}>{avgPerTrade >= 0 ? '+' : ''}{fmt(avgPerTrade, 1)} div</b> / trade</span>}
+          sub={<>{avgPerTrade != null && <span title="Average realized profit per finished trade">avg <b className={avgPerTrade >= 0 ? 'good' : 'bad'}>{avgPerTrade >= 0 ? '+' : ''}{fmt(avgPerTrade, 1)}<Icon cur={cur} id="divine" size={14} /></b> / trade</span>}
             {[s?.open ? `${s.open} in progress` : '', s?.drafts ? `${s.drafts} draft${s.drafts > 1 ? 's' : ''}` : ''].filter(Boolean).map(x => <div key={x}>{x}</div>)}</>} />
         <Kpi label="Realized profit" value={<span className="qc kpi-big">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<Icon cur={cur} id="divine" size={34} /><span className="kpi-name">{name(cur, 'divine')}</span></span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'}
           sub={<span className="kpi-split"><span>total profit, all time</span>
-            <span title="Realized profit from trades finished today (local time)">today <b className={today >= 0 ? 'good' : 'bad'}>{today >= 0 ? '+' : ''}{fmt(today, 1)} div</b></span></span>} />
+            <span title="Realized profit from trades finished today (local time)">today <b className={today >= 0 ? 'good' : 'bad'}>{today >= 0 ? '+' : ''}{fmt(today, 1)}<Icon cur={cur} id="divine" size={14} /></b></span></span>} />
         <ProfitChart items={trades.data?.items ?? []} />
         <Kpi label="Gold spent" value={<span title={GOLD_HELP}>{s?.has_gold_fees === false ? '—' : goldText(s?.gold_spent ?? 0, s?.gold_unknown_legs)}</span>}
           sub={s?.has_gold_fees === false ? 'fee list not loaded yet: run a scan' : 'worked out from the Currency Exchange fee list'} />
@@ -39,7 +40,10 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
         <div className="banner">Based on {cal.n_steps} logged steps, set <code>model.base_half_spread: {cal.suggested_base_half_spread}</code> in config.yaml
           so the scanner's cost estimates match what you actually pay.</div>)}
 
-      <Card title="Trades" right={<button className="primary" onClick={() => logTrade({})}>+ Log a trade</button>}>
+      <Card title="Trades" right={<span className="row gap">
+        {lastRep && <button onClick={() => logTrade({ repeat: repeatOf(lastRep)!, cur })}
+          title="Start a new trade on the route you used last, re-priced on the latest hour (even if it's no longer listed)">↻ Repeat last route</button>}
+        <button className="primary" onClick={() => logTrade({})}>+ Log a trade</button></span>}>
         <ErrorBox error={trades.error} />
         <p className="muted small">Tip: use the <b>+</b> button on a row in Opportunities to log a trade with its route filled in.</p>
         <div className="table-wrap"><table className="grid compact">
@@ -57,7 +61,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                   <td className="r">{fmt(t.amount_in, 2)} <span className="muted">{name(cur, t.currency)}</span></td>
                   <td className="r">{t.amount_out != null ? fmt(t.amount_out, 2) : '—'}</td>
                   <td className={`r ${t.profit == null ? '' : t.profit >= 0 ? 'good' : 'bad'}`}>{t.profit != null ? fmt(t.profit, 2) : ''}
-                    {t.profit_div != null && t.currency !== 'divine' && <span className="muted small"> ({fmt(t.profit_div, 2)} div)</span>}</td>
+                    {t.profit_div != null && t.currency !== 'divine' && <span className="muted small"> ({fmt(t.profit_div, 2)}<Icon cur={cur} id="divine" size={14} />)</span>}</td>
                   <td className="r">{pct(t.roi, 2)}</td>
                   <td className="r">{pct(t.vs_expected, 2)}</td>
                   <td className="r muted" title={t.gold_per_div_profit ? `${compact(t.gold_per_div_profit)} gold per div of profit` : GOLD_HELP}>
@@ -66,6 +70,8 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                     : t.duration_minutes ? minutes(t.duration_minutes) : ''}</td>
                   <td onClick={e => e.stopPropagation()} className="nowrap">
                     <button className="link" onClick={() => logTrade({ trade: t, cur })}>{t.status === 'open' ? 'finish' : t.status === 'draft' ? 'continue' : 'edit'}</button>{' · '}
+                    {t.status !== 'draft' && repeatOf(t) && <><button className="link" title="New trade on this route, re-priced on the latest hour"
+                      onClick={() => logTrade({ repeat: repeatOf(t)!, cur })}>repeat</button>{' · '}</>}
                     <button className="link" onClick={async () => { if (confirm(t.status === 'draft' ? 'Discard this draft?' : 'Delete this trade from the journal?')) { await api.del(`/api/trades/${t.id}`); trades.reload() } }}>delete</button>
                   </td>
                 </tr>

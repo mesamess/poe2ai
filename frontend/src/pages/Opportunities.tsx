@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { CurrencyMap, Json, Leg, Opportunity, TradeDraft } from '../api'
+import { lastRepeatable, repeatOf, type CurrencyMap, type Json, type Leg, type Opportunity, type TradeDraft } from '../api'
 import { FLAG_HELP, GOLD_HELP, ago, compact, fmt, goldText, minutes, name, pct } from '../format'
 import { useData, useEscape, usePersisted } from '../useData'
 import { STATIC } from '../staticApi'
@@ -31,6 +31,8 @@ export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; op
   q.set('include_theoretical', String(theo))
   const { data, error, loading } = useData<Json>(`/api/opportunities?${q}`, 60000, [epoch])
   const cur: CurrencyMap = data?.currencies ?? {}
+  const myTrades = useData<Json>(STATIC ? null : '/api/trades', 0, [epoch])
+  const lastRep = lastRepeatable(myTrades.data?.items)
 
   const columns: Column<Opportunity>[] = useMemo(() => [
     ...(STATIC ? [] : [{ key: 'log', label: '', title: 'Log a trade you made on this route',
@@ -62,7 +64,9 @@ export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; op
 
   return (
     <div className="stack">
-      <Card title="Arbitrage opportunities" right={<span className="muted">{data ? `${data.total} shown · snapshot ${Math.round(data.age_minutes)} min old` : ''}</span>}>
+      <Card title="Arbitrage opportunities" right={<span className="row gap"><span className="muted">{data ? `${data.total} shown · snapshot ${Math.round(data.age_minutes)} min old` : ''}</span>
+        {lastRep && <button onClick={() => logTrade({ repeat: repeatOf(lastRep)!, cur })}
+          title={`Start a new trade on the route you used last (${repeatOf(lastRep)!.route.map(c => name(cur, c)).join(' → ')}), re-priced on the latest hour even if it's no longer listed`}>↻ Repeat last route</button>}</span>}>
         <div className="filters">
           <select value={tier} onChange={e => setTier(e.target.value)}>
             <option value="">All tradable tiers</option><option value="high_confidence">High confidence</option>
