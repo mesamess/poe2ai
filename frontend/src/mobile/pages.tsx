@@ -79,7 +79,10 @@ export function MOpps({ epoch, openOpp }: { epoch?: number; openOpp: (k: string)
   const [start, setStart] = useState<'' | 'divine' | 'exalted' | 'chaos'>('')
   const [tier, setTier] = useState<'' | 'high_confidence' | 'theo'>('')
   const [sort, setSort] = useState<SortKey>('best')
+  // same filters, same units as the desktop list: ROI in %, confidence 0–100, steps, gold in thousands
   const [minRoi, setMinRoi] = useState('')
+  const [minConf, setMinConf] = useState('')
+  const [maxSteps, setMaxSteps] = useState('')
   const [maxGold, setMaxGold] = useState('')
   const [shown, setShown] = useState(25)
   const q = new URLSearchParams({ primary_only: 'true' })
@@ -87,11 +90,15 @@ export function MOpps({ epoch, openOpp }: { epoch?: number; openOpp: (k: string)
   if (tier === 'high_confidence') q.set('tier', 'high_confidence')
   if (tier === 'theo') q.set('include_theoretical', 'true')
   if (minRoi) q.set('min_roi', String(Number(minRoi) / 100))
+  if (minConf) q.set('min_confidence', minConf)
+  if (maxSteps) q.set('max_steps', maxSteps)
   const { data, error, loading } = useData<Json>(`/api/opportunities?${q}`, 60000, [epoch])
+  const anyFilter = !!(minRoi || minConf || maxSteps || maxGold)
+  const clear = () => { setMinRoi(''); setMinConf(''); setMaxSteps(''); setMaxGold('') }
   const cur: CurrencyMap = data?.currencies ?? {}
   const rows: Opportunity[] = useMemo(() => {
     const all: Opportunity[] = data?.items ?? []
-    const items = maxGold ? all.filter(o => (o.gold ?? 0) <= Number(maxGold)) : all
+    const items = maxGold && Number(maxGold) > 0 ? all.filter(o => (o.gold ?? 0) <= Number(maxGold) * 1000) : all
     const f = SORTS[sort]
     return f ? [...items].sort((a, b) => f(b) - f(a)) : items
   }, [data, sort, maxGold])
@@ -106,16 +113,16 @@ export function MOpps({ epoch, openOpp }: { epoch?: number; openOpp: (k: string)
           <select value={sort} onChange={e => setSort(e.target.value as SortKey)}>
             <option value="best">Best</option><option value="net">Profit</option><option value="roi">ROI</option><option value="conf">Conf.</option>
           </select>
-          <select value={minRoi} onChange={e => setMinRoi(e.target.value)}>
-            <option value="">Any ROI</option><option value="5">ROI ≥ 5%</option><option value="10">ROI ≥ 10%</option><option value="20">ROI ≥ 20%</option>
-          </select>
-          <select value={maxGold} onChange={e => setMaxGold(e.target.value)} title={GOLD_HELP}>
-            <option value="">Any gold</option><option value="250000">≤ 250k gold</option><option value="500000">≤ 500k gold</option>
-            <option value="1000000">≤ 1M gold</option><option value="2500000">≤ 2.5M gold</option>
-          </select>
+        </div>
+        <div className="m-filter-row m-filter-inputs">
+          <label><span>Min ROI %</span><input inputMode="decimal" placeholder="any" value={minRoi} onChange={e => setMinRoi(e.target.value)} /></label>
+          <label><span>Min confidence</span><input inputMode="numeric" placeholder="any" value={minConf} onChange={e => setMinConf(e.target.value)} /></label>
+          <label><span>Max steps</span><input inputMode="numeric" placeholder="any" value={maxSteps} onChange={e => setMaxSteps(e.target.value)} /></label>
+          <label title={GOLD_HELP}><span>Max gold (k)</span><input inputMode="numeric" placeholder="any" value={maxGold} onChange={e => setMaxGold(e.target.value)} /></label>
         </div>
       </div>
-      <div className="m-count">{data ? `${data.total} opportunities · one route per mispricing` : ''}{loading ? ' · updating…' : ''}</div>
+      <div className="m-count">{data ? `${maxGold ? rows.length : data.total} opportunities · one route per mispricing` : ''}{loading ? ' · updating…' : ''}
+        {anyFilter && <button className="m-link m-clear" onClick={clear}>Clear filters</button>}</div>
       <ErrorBox error={error} />
       {!data ? <Loading /> : rows.slice(0, shown).map(o => <OppCard key={o.key} o={o} cur={cur} onOpen={() => openOpp(o.key)} />)}
       {data && rows.length === 0 && <div className="m-card muted">Nothing matches these filters.</div>}

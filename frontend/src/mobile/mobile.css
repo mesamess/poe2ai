@@ -118,3 +118,10 @@ button.m-card { cursor: pointer; } button.m-card:active { background: var(--pane
 .m-gold small { margin-left: auto; color: var(--muted); font-size: 12px; }
 .m-gold span, .m-gold b { white-space: nowrap; }
 .m-gold small { text-align: right; }
+
+.m-filter-inputs label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.m-filter-inputs label span { font-size: 12px; color: var(--muted); padding-left: 2px; }
+.m-filter-inputs input { width: 100%; font-size: 16px; padding: 8px 10px; border-radius: 10px; background: var(--panel); }  /* 16px: no iOS zoom */
+.m-count { display: flex; align-items: center; gap: 8px; }
+.m-clear { margin-left: auto; font-size: 13px; }
+.m-clear { white-space: nowrap; flex-shrink: 0; }
