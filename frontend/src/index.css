@@ -121,17 +121,8 @@ tr.draft-row td { opacity: .8; }
 .mini-seg button.on { color: var(--accent); border-color: var(--accent); }
 .live-timer { color: var(--warn); font-variant-numeric: tabular-nums; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-/* site title: the whole name after "PoE2" in the accent colour; "PoE2 AI" flashes on hover/click */
-.brand { display: inline-grid; }
-.brand:hover { opacity: 1; }
-/* "PoE2" white, only the AI / Arbitrage Intelligence part gold; both forms centred in the same cell */
-.brand > span { grid-area: 1 / 1; justify-self: center; color: var(--text); }
-.brand > span > span { color: var(--accent); }
-.brand .brand-short { transition: opacity .2s ease; }
-/* the full name unwinds from the centre outwards (and winds back in) */
-.brand .brand-long { clip-path: inset(0 50% 0 50%); opacity: 0; transition: clip-path .45s ease, opacity .2s ease; }
-.brand.full .brand-short { opacity: 0; }
-.brand.full .brand-long { clip-path: inset(0 0 0 0); opacity: 1; }
+/* site title: "Arbitrage Intelligence" in the accent colour */
+.brand:hover { opacity: .85; }
 /* Journal "Realized profit": large figure that fills the box */
 .kpi-big { font-size: 34px; line-height: 1.15; gap: 8px; margin-top: 6px; }
 .kpi-big .kpi-name { font-size: 20px; }
@@ -168,3 +159,9 @@ nav button { white-space: nowrap; }
 .kpi-split .amt { margin-left: 4px; }
 .kpi-sub-lg > span { white-space: nowrap; }
 .local-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 0 8px; }
+/* Journal: count on the left, average time on the right */
+.kpi-split-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.kpi-side { display: grid; text-align: right; line-height: 1.2; }
+.kpi-side b { font-size: 20px; color: var(--text); }
+.kpi-side small { font-size: 11px; color: var(--muted); font-weight: 400; }
+.gold-sub > span { display: flex; align-items: center; gap: 4px; }

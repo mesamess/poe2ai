@@ -60,3 +60,7 @@ export function Ratio({ cur, frm, to, rate, size = 16 }: { cur: CurrencyMap; frm
     </span>
   )
 }
+
+/** The in-game gold coins (PoE2 art, via poe2db), bundled with the site. */
+export const GoldIcon = ({ size = 18 }: { size?: number }) =>
+  <img src={`${import.meta.env.BASE_URL}gold.webp`} alt="gold" title="gold" width={size} height={size} className="icon" />

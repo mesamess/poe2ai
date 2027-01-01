@@ -4,7 +4,7 @@ import { GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct } from '.
 import { useData, usePersisted } from '../useData'
 import { STATIC } from '../staticApi'
 import { exportJournal, importJournal } from '../localJournal'
-import { Card, CurName, ErrorBox, Icon, Kpi, Ratio, RouteView } from '../components/ui'
+import { Card, CurName, ErrorBox, GoldIcon, Icon, Kpi, Ratio, RouteView } from '../components/ui'
 import { Plot } from '../components/Plot'
 
 export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDraft) => void }) {
@@ -17,6 +17,12 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
   const lastRep = lastRepeatable(trades.data?.items)
   // per-trade and today's figures, from finished trades (drafts and trades in progress excluded)
   const finished = (trades.data?.items ?? []).filter((t: Json) => t.status === 'closed' && t.profit_div != null)
+  const timed = finished.filter((t: Json) => t.duration_minutes > 0)
+  const avgMinutes = timed.length ? timed.reduce((a: number, t: Json) => a + t.duration_minutes, 0) / timed.length : null
+  const golds = (trades.data?.items ?? []).filter((t: Json) => t.status !== 'draft' && t.gold > 0).map((t: Json) => t.gold as number)
+  const finishedGold = finished.filter((t: Json) => t.gold > 0)
+  const goldAvg = finishedGold.length ? finishedGold.reduce((a: number, t: Json) => a + t.gold, 0) / finishedGold.length : null
+  const goldMax = golds.length ? Math.max(...golds) : null
   const avgPerTrade = finished.length ? finished.reduce((a: number, t: Json) => a + t.profit_div, 0) / finished.length : null
   const startOfDay = new Date().setHours(0, 0, 0, 0)
   const today = finished.filter((t: Json) => Date.parse(t.finished_at ?? t.created_at) >= startOfDay).reduce((a: number, t: Json) => a + t.profit_div, 0)
@@ -24,15 +30,20 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
   return (
     <div className="stack">
       <div className="kpis">
-        <Kpi label="Finished trades" value={<span className="kpi-big">{s?.n ?? 0}</span>}
+        <Kpi label="Finished trades" value={<span className="kpi-split-row"><span className="kpi-big">{s?.n ?? 0}</span>
+          {avgMinutes != null && <span className="kpi-side" title="Average time from start to finish of your finished trades">
+            <b>{minutes(avgMinutes)}</b><small>avg time / trade</small></span>}</span>}
           sub={<div className="kpi-sub-lg">{avgPerTrade != null && <span title="Average realized profit per finished trade">avg <b className={`amt ${avgPerTrade >= 0 ? 'good' : 'bad'}`}>{avgPerTrade >= 0 ? '+' : ''}{fmt(avgPerTrade, 1)}<Icon cur={cur} id="divine" size={18} /></b>/ trade</span>}
             {[s?.open ? `${s.open} in progress` : '', s?.drafts ? `${s.drafts} draft${s.drafts > 1 ? 's' : ''}` : ''].filter(Boolean).map(x => <div key={x}>{x}</div>)}</div>} />
         <Kpi label="Realized profit" value={<span className="qc kpi-big">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}<Icon cur={cur} id="divine" size={34} /><span className="kpi-name">{name(cur, 'divine')}</span></span>} tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'}
           sub={<span className="kpi-split"><span>total profit, all time</span>
             <span title="Realized profit from trades finished today (local time)">today <b className={`amt ${today >= 0 ? 'good' : 'bad'}`}>{today >= 0 ? '+' : ''}{fmt(today, 1)}<Icon cur={cur} id="divine" size={16} /></b></span></span>} />
         <ProfitChart items={trades.data?.items ?? []} />
-        <Kpi label="Gold spent" value={<span title={GOLD_HELP}>{s?.has_gold_fees === false ? '—' : goldText(s?.gold_spent ?? 0, s?.gold_unknown_legs)}</span>}
-          sub={s?.has_gold_fees === false ? 'fee list not loaded yet: run a scan' : 'worked out from the Currency Exchange fee list'} />
+        <Kpi label="Gold spent" value={<span title={GOLD_HELP} className="amt">{s?.has_gold_fees === false ? '—' : <>{goldText(s?.gold_spent ?? 0, s?.gold_unknown_legs).replace(' gold', '')}<GoldIcon size={26} /></>}</span>}
+          sub={s?.has_gold_fees === false ? 'fee list not loaded yet: run a scan' : <div className="kpi-sub-lg gold-sub">
+            {goldAvg != null && <span title="Average gold per finished trade">avg <b className="amt">{compact(goldAvg)}<GoldIcon size={20} /></b>/ trade</span>}
+            {goldMax != null && <span title="Most gold spent on a single trade so far (in-progress trades included)">max <b className="amt">{compact(goldMax)}<GoldIcon size={20} /></b>on one</span>}
+            {goldAvg == null && <span>worked out from the Currency Exchange fee list</span>}</div>} />
         <Kpi label="Actual vs expected" value={pct(s?.avg_vs_expected, 2)} sub="final amount vs the model at your size" />
         <Kpi label="Cost per step" value={cal?.n_steps ? `${pct(cal.median_realized_cost, 2)} real` : '—'}
           sub={cal?.n_steps ? `model assumed ${pct(cal.median_model_cost, 2)} · ${cal.verdict}` : 'log trades to calibrate the model'}

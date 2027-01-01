@@ -4,7 +4,7 @@ import { api, lastRepeatable, repeatOf, type CurrencyMap, type Json, type TradeD
 import { compact, fmt, goldText, minutes, pct } from '../format'
 import { useData } from '../useData'
 import { STATIC } from '../staticApi'
-import { ErrorBox, Icon, Loading } from '../components/ui'
+import { ErrorBox, GoldIcon, Icon, Loading } from '../components/ui'
 import { BrowserStorageNote, LiveTimer, ProfitChart, exportLocalJournal } from '../pages/Journal'
 import { RouteChain, Section, Stat } from './parts'
 
@@ -21,6 +21,12 @@ export function MJournal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDr
   const startOfDay = new Date().setHours(0, 0, 0, 0)
   const today = finished.filter(t => Date.parse(t.finished_at ?? t.created_at) >= startOfDay).reduce((a, t) => a + t.profit_div, 0)
   const lastRep = lastRepeatable(items)
+  const timed = finished.filter(t => t.duration_minutes > 0)
+  const avgMinutes = timed.length ? timed.reduce((a, t) => a + t.duration_minutes, 0) / timed.length : null
+  const finishedGold = finished.filter(t => t.gold > 0)
+  const goldAvg = finishedGold.length ? finishedGold.reduce((a, t) => a + t.gold, 0) / finishedGold.length : null
+  const allGold = items.filter(t => t.status !== 'draft' && t.gold > 0).map(t => t.gold as number)
+  const goldMax = allGold.length ? Math.max(...allGold) : null
   const div = <Icon cur={cur} id="divine" size={18} />
 
   const remove = async (t: Json) => {
@@ -41,9 +47,10 @@ export function MJournal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDr
             <Stat label="Realized profit" tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'}
               value={<span className="amt">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}{div}</span>}
               sub={<>today <b className={today >= 0 ? 'good' : 'bad'}>{signed(today)}</b></>} />
-            <Stat label="Finished trades" value={s?.n ?? 0}
+            <Stat label="Finished trades" value={<span className="m-split">{s?.n ?? 0}{avgMinutes != null && <small>⌀ {minutes(avgMinutes)}</small>}</span>}
               sub={avg != null ? <>avg <b className={avg >= 0 ? 'good' : 'bad'}>{signed(avg)}</b> / trade</> : [s?.open ? `${s.open} in progress` : ''].join('')} />
-            <Stat label="Gold spent" value={s?.has_gold_fees === false ? '—' : compact(s?.gold_spent ?? 0)} sub="from the CX fee list" />
+            <Stat label="Gold spent" value={s?.has_gold_fees === false ? '—' : <span className="amt">{compact(s?.gold_spent ?? 0)}<GoldIcon size={24} /></span>}
+              sub={goldAvg != null ? <>avg {compact(goldAvg)} · max {compact(goldMax ?? 0)}</> : 'from the CX fee list'} />
             <Stat label="Actual vs expected" value={pct(s?.avg_vs_expected, 1)} sub="vs the model at your size" />
           </div>
           {finished.length > 0 && <div className="m-card m-journal-chart"><ProfitChart items={items} /></div>}
@@ -79,7 +86,7 @@ function TradeCard({ t, cur, onLog, onDelete }: { t: Json; cur: CurrencyMap; onL
         <div><span>Profit</span><b className={t.profit != null ? (t.profit >= 0 ? 'good' : 'bad') : ''}>
           {t.profit != null ? <span className="amt">{signed(t.profit, 2)}<Icon cur={cur} id={t.currency} size={16} /></span> : '—'}</b>
           {t.roi != null && <small>{pct(t.roi, 1)}</small>}</div>
-        <div><span>Gold</span><b>{t.gold ? goldText(t.gold, t.gold_unknown_legs).replace(' gold', '') : '—'}</b></div>
+        <div><span>Gold</span><b>{t.gold ? <span className="amt">{goldText(t.gold, t.gold_unknown_legs).replace(' gold', '')}<GoldIcon size={18} /></span> : '—'}</b></div>
       </div>
       {t.notes && <div className="m-note">{t.notes}</div>}
       <div className="m-trade-actions">
