@@ -57,7 +57,8 @@ export function MJournal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDr
 
           <Section title={`Trades${s?.open ? ` · ${s.open} in progress` : ''}`}>
             {items.length === 0 && <div className="m-card m-note">No trades yet. Tap <b>+ Log a trade</b>, or the button on a trade's details.</div>}
-            {items.map(t => <TradeCard key={t.id} t={t} cur={cur} onLog={logTrade} onDelete={() => remove(t)} />)}
+            {items.map(t => <TradeCard key={t.id} t={t} cur={cur} onLog={logTrade} onDelete={() => remove(t)}
+              onPause={async () => { await api.post(`/api/trades/${t.id}/pause?paused=${!t.paused}`); trades.reload() }} />)}
           </Section>
 
           {STATIC ? <BrowserStorageNote onImported={trades.reload} />
@@ -68,16 +69,16 @@ export function MJournal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDr
   )
 }
 
-function TradeCard({ t, cur, onLog, onDelete }: { t: Json; cur: CurrencyMap; onLog: (d: TradeDraft) => void; onDelete: () => void }) {
+function TradeCard({ t, cur, onLog, onDelete, onPause }: { t: Json; cur: CurrencyMap; onLog: (d: TradeDraft) => void; onDelete: () => void; onPause: () => void }) {
   const route: string[] = t.legs?.length ? [...t.legs.map((l: Json) => l.give_currency), t.legs[t.legs.length - 1].get_currency] : (t.route ?? [t.currency])
   const rep = t.status !== 'draft' ? repeatOf(t) : null
   return (
     <div className={`m-card m-trade ${t.status}`}>
       <div className="m-trade-top">
         <span className="muted">{when(t.finished_at ?? t.started_at ?? t.created_at)}</span>
-        {t.status === 'open' && <span className="badge open">in progress</span>}
+        {t.status === 'open' && (t.paused ? <span className="badge paused">paused</span> : <span className="badge open">in progress</span>)}
         {t.status === 'draft' && <span className="badge draft">draft</span>}
-        <span className="m-trade-time">{t.status === 'open' && t.started_at ? <LiveTimer since={t.started_at} /> : t.duration_minutes ? minutes(t.duration_minutes) : ''}</span>
+        <span className="m-trade-time">{t.status === 'open' && t.started_at ? <LiveTimer t={t} /> : t.duration_minutes ? minutes(t.duration_minutes) : ''}</span>
       </div>
       <RouteChain cur={cur} route={route} />
       <div className="m-trade-nums">
@@ -91,6 +92,7 @@ function TradeCard({ t, cur, onLog, onDelete }: { t: Json; cur: CurrencyMap; onL
       {t.notes && <div className="m-note">{t.notes}</div>}
       <div className="m-trade-actions">
         <button onClick={() => onLog({ trade: t, cur })}>{t.status === 'open' ? 'Finish' : t.status === 'draft' ? 'Continue' : 'Edit'}</button>
+        {t.status === 'open' && <button onClick={onPause}>{t.paused ? 'Resume' : 'Pause'}</button>}
         {t.status === 'open' && <button onClick={() => onLog({ trade: t, cur, edit: true })}>Edit</button>}
         {rep && <button onClick={() => onLog({ repeat: rep, cur })}>Repeat</button>}
         <button className="bad" onClick={onDelete}>{t.status === 'draft' ? 'Discard' : 'Delete'}</button>

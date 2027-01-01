@@ -57,3 +57,24 @@ def test_journal_export_matches_browser_backup_format(tmp_path):
         assert t["status"] == "closed" and t["amount_in"] == 10 and t["amount_out"] == 11
         assert [(l["give_currency"], l["get_qty"]) for l in t["legs"]] == [("divine", 200), ("chaos", 11)]
         assert isinstance(t["created_at"], float)
+
+
+def test_pause_excludes_paused_time(tmp_path, monkeypatch):
+    import arbitrage.api.app as appmod
+    clock = [1_000_000.0]
+    monkeypatch.setattr(appmod.time, "time", lambda: clock[0])
+    legs = [{"give_currency": "divine", "get_currency": "chaos", "give_qty": 10, "get_qty": 200},
+            {"give_currency": "chaos", "get_currency": "divine", "give_qty": None, "get_qty": None}]
+    with make_client(tmp_path) as c:
+        tid = c.post("/api/trades", json={"status": "open", "legs": legs}).json()["id"]
+        clock[0] += 600                                    # 10 min working
+        assert c.post(f"/api/trades/{tid}/pause", params={"paused": True}).json()["paused"] is True
+        clock[0] += 3600                                   # 1 h paused
+        assert c.post(f"/api/trades/{tid}/pause", params={"paused": False}).json()["paused"] is False
+        clock[0] += 300                                    # 5 min more
+        c.post(f"/api/trades/{tid}/pause", params={"paused": True})
+        clock[0] += 900                                    # paused again, then finished while paused
+        legs[1].update(give_qty=200, get_qty=11)
+        t = c.put(f"/api/trades/{tid}", json={"status": "closed", "legs": legs}).json()
+        assert t["paused"] is False and abs(t["duration_minutes"] - 15) < 1e-6
+        assert c.post(f"/api/trades/{tid}/pause", params={"paused": True}).status_code == 422

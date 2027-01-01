@@ -1,6 +1,6 @@
 {
   "name": "Arbitrage Intelligence",
-  "short_name": "PoE2 AI",
+  "short_name": "Arbitrage Intelligence",
   "description": "Path of Exile 2 Currency Exchange arbitrage scanner: indicative, model-based estimates from the hourly exchange digest.",
   "id": "./",
   "start_url": "./",

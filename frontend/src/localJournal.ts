@@ -23,6 +23,7 @@ type Trade = {
   opportunity_key: string | null; route: string[] | null; notes: string | null; description: string | null
   currency: string | null; amount_in: number | null; amount_out: number | null; expected_out: number | null
   leftover_ex: number | null; league?: string | null; snapshot_epoch?: number | null; legs: Leg[]
+  paused_at?: number | null; paused_seconds?: number | null
 }
 type Store = { format: string; version: 1; next_id: number; trades: Trade[] }
 export type Market = {
@@ -158,8 +159,9 @@ function tradeOut(stored: Trade, m: Market | null): Json {
   Object.assign(t, pnl(t, values, m?.ex_per_div ?? null))
   t.gold_per_div_profit = t.gold && (t.profit_div ?? 0) > 0 ? t.gold / t.profit_div : null
   t.slippage_vs_expected = t.vs_expected
-  if (t.finished_at && t.started_at) t.duration_minutes = (t.finished_at - t.started_at) / 60
-  for (const k of ['created_at', 'started_at', 'finished_at']) t[k] = iso(t[k])
+  t.paused = !!t.paused_at
+  if (t.finished_at && t.started_at) t.duration_minutes = Math.max(0, t.finished_at - t.started_at - (t.paused_seconds ?? 0)) / 60
+  for (const k of ['created_at', 'started_at', 'finished_at', 'paused_at']) t[k] = iso(t[k])
   return t
 }
 
@@ -194,6 +196,9 @@ function saveWith(m: Market | null, body: Json, id?: number): Json {
   const now = Date.now() / 1000
   if ((!existing || existing.status === 'draft') && status === 'open' && !vals.started_at) vals.started_at = now
   if (status === 'closed' && !vals.finished_at) vals.finished_at = now
+  if (status === 'closed' && existing?.paused_at) {                  // finishing ends a pause
+    vals.paused_seconds = (existing.paused_seconds ?? 0) + Math.max(0, now - existing.paused_at); vals.paused_at = null
+  }
   if (!vals.started_at && vals.finished_at && body.duration_minutes) vals.started_at = vals.finished_at - body.duration_minutes * 60
   let t: Trade
   if (existing) { t = Object.assign(existing, vals, { legs }) } else {
@@ -228,6 +233,17 @@ export async function listTrades(): Promise<Json> {
 export async function saveTrade(body: Json, id?: number): Promise<Json> { return saveWith(await loadMarket(), body, id) }
 /** For the last-chance draft save when the page is being closed (no time to wait for the network). */
 export function saveTradeNow(body: Json, id?: number): Json { return saveWith(market, body, id) }
+/** Pause or resume a trade in progress: paused time is left out of its duration. */
+export async function pauseTrade(id: number, paused: boolean): Promise<Json> {
+  const s = load()
+  const t = s.trades.find(x => x.id === id) ?? bad('No such trade')
+  if (t.status !== 'open') bad('Only a trade in progress can be paused')
+  const now = Date.now() / 1000
+  if (paused && !t.paused_at) t.paused_at = now
+  else if (!paused && t.paused_at) { t.paused_seconds = (t.paused_seconds ?? 0) + Math.max(0, now - t.paused_at); t.paused_at = null }
+  store(s)
+  return tradeOut(t, await loadMarket())
+}
 export function deleteTrade(id: number) {
   const s = load()
   s.trades = s.trades.filter(t => t.id !== id)

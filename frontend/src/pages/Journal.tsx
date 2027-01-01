@@ -71,7 +71,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                 <tr className={`clickable${t.status === 'draft' ? ' draft-row' : ''}`} onClick={() => setOpen(open === t.id ? null : t.id)}>
                   <td className="muted">{new Date(t.finished_at ?? t.started_at ?? t.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</td>
                   <td>{route ? <RouteView cur={cur} route={route} compact /> : (t.description ?? '—')}</td>
-                  <td>{t.status === 'open' && <span className="badge open">in progress</span>}
+                  <td>{t.status === 'open' && (t.paused ? <span className="badge paused">paused</span> : <span className="badge open">in progress</span>)}
                     {t.status === 'draft' && <span className="badge draft" title="Autosaved from the log-trade window; not counted in any statistic until you save it">draft</span>}</td>
                   <td className="r">{fmt(t.amount_in, 2)} <span className="muted">{name(cur, t.currency)}</span></td>
                   <td className="r">{t.amount_out != null ? fmt(t.amount_out, 2) : '—'}</td>
@@ -81,10 +81,12 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
                   <td className="r">{pct(t.vs_expected, 2)}</td>
                   <td className="r muted" title={t.gold_per_div_profit ? `${compact(t.gold_per_div_profit)} gold per div of profit` : GOLD_HELP}>
                     {t.gold ? goldText(t.gold, t.gold_unknown_legs).replace(' gold', '') : t.legs?.length ? '—' : ''}</td>
-                  <td className="r muted nowrap">{t.status === 'open' && t.started_at ? <LiveTimer since={t.started_at} />
+                  <td className="r muted nowrap">{t.status === 'open' && t.started_at ? <LiveTimer t={t} />
                     : t.duration_minutes ? minutes(t.duration_minutes) : ''}</td>
                   <td onClick={e => e.stopPropagation()} className="nowrap">
                     <button className="link" onClick={() => logTrade({ trade: t, cur })}>{t.status === 'open' ? 'finish' : t.status === 'draft' ? 'continue' : 'edit'}</button>{' · '}
+                    {t.status === 'open' && <><button className="link" title={t.paused ? 'Resume: the timer continues' : 'Pause: the timer stops and the paused time is left out of the trade\'s duration'}
+                      onClick={async () => { await api.post(`/api/trades/${t.id}/pause?paused=${!t.paused}`); trades.reload() }}>{t.paused ? 'resume' : 'pause'}</button>{' · '}</>}
                     {t.status === 'open' && <><button className="link" title="Change quantities, steps, times or notes and keep it in progress"
                       onClick={() => logTrade({ trade: t, cur, edit: true })}>edit</button>{' · '}</>}
                     {t.status !== 'draft' && repeatOf(t) && <><button className="link" title="New trade on this route, re-priced on the latest hour"
@@ -144,13 +146,20 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
 const CHART_CONFIG = { displayModeBar: false }
 
 /** Running clock for a trade in progress: time since it was started, ticking every second. */
-export function LiveTimer({ since }: { since: string }) {
+/** Time worked on a trade in progress: ticks every second, stops while paused (paused time never counts). */
+export function LiveTimer({ t }: { t: Json }) {
+  const since: string = t.started_at
+  const pausedAt = t.paused_at ? Date.parse(t.paused_at) : null
   const [now, setNow] = useState(Date.now())
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
-  const sec = Math.max(0, Math.floor((now - Date.parse(since)) / 1000))
+  useEffect(() => {
+    if (pausedAt) return
+    const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id)
+  }, [pausedAt])
+  const sec = Math.max(0, Math.floor(((pausedAt ?? now) - Date.parse(since)) / 1000 - (t.paused_seconds ?? 0)))
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60
   const pad = (n: number) => String(n).padStart(2, '0')
-  return <span className="live-timer" title={`started ${new Date(since).toLocaleString()}`}>● {h > 0 ? `${h}h ${pad(m)}m ${pad(x)}s` : `${m}m ${pad(x)}s`}</span>
+  const txt = h > 0 ? `${h}h ${pad(m)}m ${pad(x)}s` : `${m}m ${pad(x)}s`
+  return <span className={`live-timer${pausedAt ? ' paused' : ''}`} title={`started ${new Date(since).toLocaleString()}${pausedAt ? ' · paused' : ''}`}>{pausedAt ? '❚❚' : '●'} {txt}</span>
 }
 
 type Bucket = 'hour' | 'day' | 'week'

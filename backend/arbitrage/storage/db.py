@@ -153,6 +153,8 @@ trades = Table(
     Column("snapshot_epoch", Integer),                     # market snapshot the expectations were taken from
     Column("route", JSON),                                 # planned route (currency ids), if logged from an opportunity
     Column("leftover_ex", Float),                          # intermediate currency left over, valued at consensus
+    Column("paused_at", Float),                            # set while a trade in progress is paused
+    Column("paused_seconds", Float),                       # total paused time, left out of the duration
 )
 
 trade_legs = Table(
@@ -190,7 +192,7 @@ game_events = Table(
 
 # columns added after the first release; added to existing databases by _migrate()
 _ADDED_COLUMNS = {
-    "trades": ["status", "started_at", "finished_at", "snapshot_epoch", "route", "leftover_ex"],
+    "trades": ["status", "started_at", "finished_at", "snapshot_epoch", "route", "leftover_ex", "paused_at", "paused_seconds"],
 }
 
 

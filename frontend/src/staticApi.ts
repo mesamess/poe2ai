@@ -4,7 +4,7 @@
  * The URL → file table must match FIXED in backend/arbitrage/export.py.
  */
 import type { Json } from './api'
-import { deleteTrade, listTrades, saveTrade } from './localJournal'
+import { deleteTrade, listTrades, pauseTrade, saveTrade } from './localJournal'
 
 export const STATIC = import.meta.env.VITE_STATIC === '1'
 const BASE = `${import.meta.env.BASE_URL}data/`
@@ -112,6 +112,8 @@ export async function staticGet(url: string): Promise<Json> {
 const tradeId = (url: string) => { const m = url.match(/^\/api\/trades\/(\d+)$/); return m ? Number(m[1]) : null }
 export async function staticWrite(method: 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown): Promise<Json> {
   const id = tradeId(url)
+  const pause = url.match(/^\/api\/trades\/(\d+)\/pause\?paused=(true|false)$/)
+  if (method === 'POST' && pause) return pauseTrade(Number(pause[1]), pause[2] === 'true')
   if (method === 'POST' && url === '/api/trades') return saveTrade(body)
   if (method === 'PUT' && id != null) return saveTrade(body, id)
   if (method === 'DELETE' && id != null) return deleteTrade(id)

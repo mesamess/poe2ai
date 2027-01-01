@@ -458,9 +458,10 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
         t.update(journal.pnl(t, values, ex_per_div))
         t["gold_per_div_profit"] = t["gold"] / t["profit_div"] if t.get("gold") and (t.get("profit_div") or 0) > 0 else None
         t["slippage_vs_expected"] = t["vs_expected"]
-        if t.get("finished_at") and t.get("started_at"):
-            t["duration_minutes"] = (t["finished_at"] - t["started_at"]) / 60
-        for k in ("created_at", "started_at", "finished_at"):
+        t["paused"] = bool(t.get("paused_at"))
+        if t.get("finished_at") and t.get("started_at"):       # paused time doesn't count
+            t["duration_minutes"] = max(0.0, t["finished_at"] - t["started_at"] - (t.get("paused_seconds") or 0)) / 60
+        for k in ("created_at", "started_at", "finished_at", "paused_at"):
             t[k] = iso(t.get(k))
         return t
 
@@ -493,6 +494,9 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
             vals["started_at"] = time.time()          # started now, so the duration is known when it's finished
         if t.status == "closed" and not vals.get("finished_at"):
             vals["finished_at"] = time.time()
+        if t.status == "closed" and existing is not None and existing.get("paused_at"):   # finishing ends a pause
+            vals["paused_seconds"] = (existing.get("paused_seconds") or 0) + max(0.0, time.time() - existing["paused_at"])
+            vals["paused_at"] = None
         if not vals.get("started_at") and vals.get("finished_at") and t.duration_minutes:
             vals["started_at"] = vals["finished_at"] - t.duration_minutes * 60
         if existing is None:
@@ -542,7 +546,7 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
 
     LEG_KEYS = ("give_currency", "get_currency", "give_qty", "get_qty", "expected_get_qty",
                 "market_rate", "model_rate", "model_half_spread", "model_impact")
-    TRADE_KEYS = ("id", "status", "created_at", "started_at", "finished_at", "opportunity_key", "route", "notes",
+    TRADE_KEYS = ("id", "status", "created_at", "started_at", "finished_at", "paused_at", "paused_seconds", "opportunity_key", "route", "notes",
                   "description", "currency", "amount_in", "amount_out", "expected_out", "leftover_ex",
                   "league", "snapshot_epoch")
 
@@ -567,6 +571,21 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
         if not rows:
             raise HTTPException(404, "No such trade")
         return _save_trade(t, rows[0])
+
+    @app.post("/api/trades/{tid}/pause")
+    def pause_trade(tid: int, paused: bool = Query(...)) -> dict[str, Any]:
+        """Pause or resume a trade in progress: paused time is left out of its duration."""
+        rows = repo.trades(tid)
+        if not rows:
+            raise HTTPException(404, "No such trade")
+        t, now = rows[0], time.time()
+        if t.get("status") != "open":
+            raise HTTPException(422, "Only a trade in progress can be paused")
+        if paused and not t.get("paused_at"):
+            repo.update_trade(tid, paused_at=now)
+        elif not paused and t.get("paused_at"):
+            repo.update_trade(tid, paused_at=None, paused_seconds=(t.get("paused_seconds") or 0) + max(0.0, now - t["paused_at"]))
+        return _clean(_trade_out(repo.trades(tid)[0]))
 
     @app.delete("/api/trades/{tid}")
     def del_trade(tid: int) -> dict[str, str]:
