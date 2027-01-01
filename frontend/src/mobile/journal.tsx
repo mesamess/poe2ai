@@ -7,11 +7,12 @@ import { STATIC } from '../staticApi'
 import { ErrorBox, GoldIcon, Icon, Loading } from '../components/ui'
 import { BrowserStorageNote, LiveTimer, ProfitChart, exportLocalJournal } from '../pages/Journal'
 import { RouteChain, Section, Stat } from './parts'
+import { MMyRoutes } from './myroutes'
 
 const when = (iso?: string | null) => iso ? new Date(iso).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
 const signed = (x: number, d = 1) => `${x >= 0 ? '+' : ''}${fmt(x, d)}`
 
-export function MJournal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDraft) => void }) {
+export function MJournal({ rev, logTrade, openOpp, epoch }: { rev: number; logTrade: (d: TradeDraft) => void; openOpp: (k: string) => void; epoch?: number }) {
   const trades = useData<Json>('/api/trades', 60000, [rev])
   const s = trades.data?.summary
   const items: Json[] = trades.data?.items ?? []
@@ -56,6 +57,7 @@ export function MJournal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDr
           </div>
           {finished.length > 0 && <div className="m-card m-journal-chart"><ProfitChart items={items} /></div>}
 
+          <MMyRoutes epoch={epoch} logTrade={logTrade} openOpp={openOpp} />
           <Section title={`Trades${s?.open ? ` · ${s.open} in progress` : ''}`}>
             {items.length === 0 && <div className="m-card m-note">No trades yet. Tap <b>+ Log a trade</b>, or the button on a trade's details.</div>}
             {items.map(t => <TradeCard key={t.id} t={t} cur={cur} onLog={logTrade} onDelete={() => remove(t)}

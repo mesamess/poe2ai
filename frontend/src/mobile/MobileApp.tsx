@@ -59,10 +59,10 @@ export function MobileApp({ onDesktop }: { onDesktop: () => void }) {
 
       <main className="m-main">
         {tab === 'home' && <MHome status={s} openOpp={opp.open} openCur={cur.open} goTo={setTab} rev={journalRev} logTrade={draft.open} />}
-        {tab === 'opps' && <MOpps epoch={epoch} openOpp={opp.open} />}
+        {tab === 'opps' && <MOpps epoch={epoch} openOpp={opp.open} logTrade={draft.open} />}
         {tab === 'market' && <MMarket epoch={epoch} openCur={cur.open} />}
         {tab === 'stats' && <MStats epoch={epoch} openCur={cur.open} />}
-        {tab === 'journal' && <MJournal rev={journalRev} logTrade={draft.open} />}
+        {tab === 'journal' && <MJournal rev={journalRev} logTrade={draft.open} openOpp={opp.open} epoch={epoch} />}
         <footer className="m-foot">
           <button className="m-link" onClick={onDesktop}>Switch to desktop view</button>
           <p>Indicative estimates from public Currency Exchange data. Not financial advice.

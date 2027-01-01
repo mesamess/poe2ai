@@ -5,6 +5,7 @@
  */
 import type { Json } from './api'
 import { deleteTrade, listTrades, pauseTrade, saveTrade } from './localJournal'
+import { atSizeFor, checkRoute, parseGraph, type RouteGraph } from './routeModel'
 
 export const STATIC = import.meta.env.VITE_STATIC === '1'
 const BASE = `${import.meta.env.BASE_URL}data/`
@@ -20,6 +21,7 @@ const FIXED: Record<string, string> = {
   '/api/market/cross-source?min_discrepancy=15&limit=60': 'market-cross-source.json',
   '/api/market/anomalies?limit=60': 'market-anomalies.json',
   '/api/journal/market': 'journal-market.json',        // also read directly by localJournal.ts
+  '/api/route/graph': 'route-graph.json',              // read by routeCheck below (custom chains, repeats)
 }
 
 export const LOCAL_ONLY = 'Not available on the hosted read-only page: run the app locally (./run.sh) for this.'
@@ -71,17 +73,32 @@ async function marketCurrencies(q: URLSearchParams): Promise<Json> {
   return { ...all, items: all.items.filter((r: Json) => r.volume_ex >= minVol && (!cat || r.category === cat)) }
 }
 
-/** Repeat a past route on the hosted page: the latest listing if the route is in it; re-pricing an unlisted
- *  route needs the cost model, which only the local app runs. */
+/** Price any round trip on the hosted page, like the local app's /api/route/check: a listed route comes from the
+ *  published listing; any other is priced in the browser with the same cost model (routeModel.ts). */
+let graphCache: { raw: Json; g: RouteGraph } | null = null
+async function routeGraph(): Promise<RouteGraph | null> {
+  try {
+    const raw = await staticFile('route-graph.json')
+    if (!graphCache || graphCache.raw !== raw) graphCache = { raw, g: parseGraph(raw) }
+    return graphCache.g
+  } catch { return null }
+}
+
 async function routeCheck(q: URLSearchParams): Promise<Json> {
   const key = q.get('route') ?? ''
-  const all = await staticFile('opportunities.json')
+  const nodes = key.split('>').filter(Boolean)
+  const units = q.get('units') ? Number(q.get('units')) : null
+  const [all, g] = await Promise.all([staticFile('opportunities.json'), routeGraph()])
   const o = all.items.find((x: Json) => x.key === key)
   if (o) {
-    try { return { ok: true, listed: true, key, opportunity: (await staticFile(`opportunity/${safe(key)}.json`)).opportunity } }
-    catch { return { ok: true, listed: true, key, opportunity: o } }
+    let opportunity = o
+    try { opportunity = (await staticFile(`opportunity/${safe(key)}.json`)).opportunity } catch { /* listing row is enough */ }
+    const at = g && units ? atSizeFor(g, nodes, units) : null
+    return { ok: true, listed: true, key, opportunity, ...(at ? { at_size: at } : {}), ex_per_div: all.ex_per_div,
+      currencies: await staticFile('currencies.json').catch(() => ({})) }
   }
-  return { ok: false, listed: false, key, reason: 'It isn\'t in the latest list, and re-pricing an unlisted route needs the local app. Your route is filled in, with the amounts from last time as grey hints.' }
+  if (!g) return { ok: false, listed: false, key, currencies: await staticFile('currencies.json').catch(() => ({})), reason: 'Pricing data for custom routes isn\'t published yet; it appears with the next hourly update.' }
+  return { ...checkRoute(g, nodes, units), ex_per_div: g.ex_per_div, currencies: await staticFile('currencies.json').catch(() => ({})) }
 }
 
 export async function staticGet(url: string): Promise<Json> {

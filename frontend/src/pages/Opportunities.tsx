@@ -5,6 +5,8 @@ import { STATIC } from '../staticApi'
 import { useData, useEscape, usePersisted } from '../useData'
 import { Plot } from '../components/Plot'
 import { Table, type Column } from '../components/Table'
+import { MyRoutesCard, SaveRouteButton } from '../components/MyRoutes'
+import { ROUTE_PREFIX } from '../myRoutes'
 import { Amt, Bar, Card, CurName, ErrorBox, Flag, Gold, Icon, Kpi, Loading, Ratio, RouteView, StatusBadge, TierBadge, confTone } from '../components/ui'
 
 export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; openOpp: (key: string) => void; logTrade: (d: TradeDraft) => void }) {
@@ -64,6 +66,7 @@ export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; op
 
   return (
     <div className="stack">
+      <MyRoutesCard epoch={epoch} logTrade={logTrade} openOpp={openOpp} />
       <Card title="Arbitrage opportunities" right={<span className="row gap"><span className="muted">{data ? `${data.total} shown · snapshot ${Math.round(data.age_minutes)} min old` : ''}</span>
         {lastRep && <button onClick={() => logTrade({ repeat: repeatOf(lastRep)!, cur })}
           title={`Start a new trade on the route you used last (${repeatOf(lastRep)!.route.map(c => name(cur, c)).join(' → ')}), ${STATIC ? 're-priced if it is in the latest list' : 're-priced on the latest hour even if it\'s no longer listed'}`}>↻ Repeat last route</button>}</span>}>
@@ -129,7 +132,9 @@ function LegTable({ legs, cur }: { legs: Leg[]; cur: CurrencyMap }) {
 
 export function OpportunityDetail({ oppKey, onClose, logTrade }: { oppKey: string; onClose: () => void; logTrade: (d: TradeDraft) => void }) {
   useEscape(onClose)
-  const { data, error } = useData<Json>(`/api/opportunities/detail?key=${encodeURIComponent(oppKey)}`)
+  const custom = oppKey.startsWith(ROUTE_PREFIX)
+  const { data, error } = useData<Json>(custom ? `/api/route/check?route=${encodeURIComponent(oppKey.slice(ROUTE_PREFIX.length))}`
+    : `/api/opportunities/detail?key=${encodeURIComponent(oppKey)}`)
   const o: Opportunity | undefined = data?.opportunity
   const cur: CurrencyMap = data?.currencies ?? {}
   const exPerDiv: number = data?.ex_per_div ?? 1
@@ -138,11 +143,12 @@ export function OpportunityDetail({ oppKey, onClose, logTrade }: { oppKey: strin
     <div className="drawer-back" onClick={onClose}>
       <aside className="drawer" onClick={e => e.stopPropagation()}>
         <header className="drawer-h"><h2>Opportunity details</h2>
-          <div className="row gap">{o && <button className="primary" onClick={() => logTrade({ opp: o, oppKey: o.key, cur })}>+ Log a trade on this route</button>}
+          <div className="row gap">{o && <SaveRouteButton route={o.route} />}{o && <button className="primary" onClick={() => logTrade({ opp: o, oppKey: data?.listed === false ? undefined : o.key, cur })}>+ Log a trade on this route</button>}
             <button onClick={onClose}>✕</button></div></header>
         <ErrorBox error={error} />
-        {!o ? <Loading /> : (
+        {data?.ok === false ? <div className="banner">{data.reason}</div> : !o ? <Loading /> : (
           <div className="stack">
+            {custom && !data?.listed && <p className="muted small">Your custom route, priced on the latest hourly data with the scanner's cost model. The scanner doesn't list it right now.</p>}
             <div><RouteView cur={cur} route={o.route} /></div>
             <div className="row gap wrap">
               <TierBadge tier={o.tier} /><StatusBadge status={o.status} />
@@ -206,7 +212,7 @@ export function OpportunityDetail({ oppKey, onClose, logTrade }: { oppKey: strin
             )}
             {data.tracking && <p className="muted small">First seen {ago(new Date(data.tracking.first_seen_at * 1000).toISOString())}, present in {data.tracking.epochs_seen} consecutive snapshots.</p>}
 
-            {data.variants.length > 0 && (
+            {(data.variants?.length ?? 0) > 0 && (
               <Card title={`Other routes exploiting the same mispricing (${data.variants.length})`}>
                 <table className="grid compact"><tbody>{data.variants.map((v: Json) => (
                   <tr key={v.key}><td><RouteView cur={cur} route={v.route} /></td><td className="r">{pct(v.net_roi)}</td><td className="r"><Amt cur={cur} id="divine" v={v.net_profit_div} size={16} /></td></tr>))}

@@ -95,7 +95,7 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
         {tab === 'Market' && <Market epoch={epoch} />}
         {tab === 'Analytics' && <Analytics epoch={epoch} />}
         {tab === 'Route planner' && <RoutePlanner currencies={currencies} />}
-        {tab === 'Journal' && <Journal rev={journalRev} logTrade={setDraft} />}
+        {tab === 'Journal' && <Journal rev={journalRev} logTrade={setDraft} openOpp={setOpp} epoch={epoch} />}
       </main>
       {opp && <OpportunityDetail oppKey={opp} onClose={() => setOpp(null)} logTrade={d => { setOpp(null); setDraft(d) }} />}
       {draft && <TradeDialog draft={draft} currencies={currencies} onClose={() => setDraft(null)} onSaved={() => setJournalRev(r => r + 1)} />}

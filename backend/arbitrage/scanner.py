@@ -58,6 +58,39 @@ class MarketState:
         return (time.time() - (self.epoch + 3600)) / 60.0
 
 
+def evaluate_route(nodes: list[str], graph: RateGraph, values: dict[str, float], ex_per_div: float, cfg: AppConfig,
+                   age_min: float, stability: dict[tuple[str, str], float], epochs_seen: int,
+                   categories: dict[str, str], quote_bias: dict[str, float]) -> Opportunity | None:
+    """Price one round trip (nodes end where they start; every edge must exist) the way check_route does.
+    frontend/src/routeModel.ts mirrors this; tests/test_route_model.py compares the two."""
+    ctx = ConfidenceContext(snapshot_age_min=age_min, stale_after_min=cfg.detection.stale_after_minutes,
+                            suspicious_roi=cfg.detection.suspicious_roi, stability=stability)
+    log_edge = sum(math.log(graph.edge(a, b).vwap) for a, b in zip(nodes, nodes[1:]))   # type: ignore[union-attr]
+    return evaluate_cycle(Cycle(tuple(nodes[:-1]), log_edge), graph, values, ex_per_div, cfg.model, cfg.detection, ctx,
+                          epochs_seen, categories, quote_bias)
+
+
+def route_graph_payload(graph: RateGraph, values: dict[str, float], ex_per_div: float, cfg: AppConfig,
+                        stability: dict[tuple[str, str], float], epochs_seen: dict[str, int],
+                        categories: dict[str, str], quote_bias: dict[str, float], listed: list[str],
+                        league: str, epoch: int) -> dict[str, Any]:
+    """Everything the hosted page needs to run evaluate_route in the browser (data/route-graph.json)."""
+    m, d = cfg.model, cfg.detection
+    return {
+        "ok": True, "league": league, "epoch": epoch, "ex_per_div": ex_per_div,
+        "edge_fields": ["frm", "to", "vwap", "value_ex", "vol_frm", "vol_to", "highest_stock_to", "residual",
+                        "half_spread", "spread_basis", "gold_fee", "stability"],
+        "edges": [[e.frm, e.to, e.vwap, e.value_ex, e.vol_frm, e.vol_to, e.highest_stock_to, e.residual,
+                   e.half_spread, e.spread_basis, e.gold_fee, stability.get((e.frm, e.to))] for e in graph.edges.values()],
+        "values": values, "quote_bias": quote_bias, "categories": categories, "epochs_seen": epochs_seen, "listed": listed,
+        "model": {k: getattr(m, k) for k in ("impact_k", "participation_cap", "stock_share_cap", "fill_participation",
+                                             "ui_minutes_per_leg", "gold_value_ex_per_1000", "gold_fee_basis")},
+        "detection": {k: getattr(d, k) for k in ("min_roi", "min_trade_value_ex", "target_investment_div",
+                                                 "high_confidence_threshold", "min_epochs_for_high_confidence",
+                                                 "suspicious_roi", "stale_after_minutes")},
+    }
+
+
 class Scanner:
     def __init__(self, cfg: AppConfig, repo: Repository, http: HttpClient) -> None:
         self.cfg = cfg
@@ -408,6 +441,26 @@ class Scanner:
             return 720.0
         return float(min(3600.0, max(120.0, lags[len(lags) // 4])))   # 25th pct: our own polling inflates lags
 
+    def _stability(self, st: "MarketState") -> dict[tuple[str, str], float]:
+        """|ln(current vwap / 24-snapshot median)| per edge (both directions), as the confidence score uses it."""
+        stability: dict[tuple[str, str], float] = {}
+        for (a, b), med in self.repo.pair_rate_medians(st.league, 24, before_epoch=st.epoch).items():
+            e = st.graph.edge(a, b)
+            if e:
+                stability[(a, b)] = stability[(b, a)] = rate_deviation(e.vwap, med)
+        return stability
+
+    def route_graph(self) -> dict[str, Any]:
+        """The latest hour's tradable edges, values and model settings, for pricing custom chains in the browser."""
+        st = self.state
+        if st is None:
+            return {"ok": False, "reason": "No market data yet: run a scan first."}
+        active = self.repo.active_tracking(st.league)
+        return route_graph_payload(st.graph, st.consensus.values, st.ex_per_div, self.cfg, self._stability(st),
+                                   {k: r["epochs_seen"] for k, r in active.items()},
+                                   {c: x.category for c, x in st.currencies.items() if x.category},
+                                   st.consensus.quote_bias, [o["key"] for o in st.opportunities], st.league, st.epoch)
+
     def check_route(self, nodes: list[str], units: float | None = None) -> dict[str, Any]:
         """Re-price a round trip (e.g. one you traded before) on the latest snapshot, whether or not the scan
         listed it. Same model as the scan: spread + impact + lot sizes; still an estimate, not a quote."""
@@ -416,7 +469,6 @@ class Scanner:
             return {"ok": False, "reason": "No market data yet: run a scan first."}
         if len(nodes) < 3 or nodes[0] != nodes[-1]:
             return {"ok": False, "reason": "Only round trips (ending in the currency they start with) can be re-checked."}
-        cyc_nodes = tuple(nodes[:-1])
         key = ">".join(nodes)
         listed = next((o for o in st.opportunities if o["key"] == key), None)
         missing = [f"{a} → {b}" for a, b in zip(nodes, nodes[1:]) if st.graph.edge(a, b) is None]
@@ -425,20 +477,11 @@ class Scanner:
                     "reason": "No trades in the latest hour for: " + ", ".join(missing) + ". It can't be priced right now."}
         opp = listed
         if opp is None:
-            cfg = self.cfg
             league = st.league
-            stability = {}
-            for (a, b), med in self.repo.pair_rate_medians(league, 24, before_epoch=st.epoch).items():
-                e = st.graph.edge(a, b)
-                if e:
-                    stability[(a, b)] = stability[(b, a)] = rate_deviation(e.vwap, med)
-            ctx = ConfidenceContext(snapshot_age_min=st.snapshot_age_min, stale_after_min=cfg.detection.stale_after_minutes,
-                                    suspicious_roi=cfg.detection.suspicious_roi, stability=stability)
-            log_edge = sum(math.log(st.graph.edge(a, b).vwap) for a, b in zip(nodes, nodes[1:]))
             active = self.repo.active_tracking(league)
             seen = active[key]["epochs_seen"] if key in active else 0
-            o = evaluate_cycle(Cycle(cyc_nodes, log_edge), st.graph, st.consensus.values, st.ex_per_div, cfg.model,
-                               cfg.detection, ctx, seen + 1, {c: x.category for c, x in st.currencies.items()},
+            o = evaluate_route(nodes, st.graph, st.consensus.values, st.ex_per_div, self.cfg, st.snapshot_age_min,
+                               self._stability(st), seen + 1, {c: x.category for c, x in st.currencies.items()},
                                st.consensus.quote_bias)
             if o is None:
                 return {"ok": False, "key": key, "listed": False, "reason": "Some currencies on this route have no value right now."}

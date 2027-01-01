@@ -15,7 +15,11 @@ need, what will it likely return, and how sure are we?*
 (Overview, Opportunities, Market, Analytics, Journal). Its journal keeps your trades **in your browser only**
 (localStorage: nothing is uploaded, no sync between devices; use *Export backup* / *Import backup*), priced from the hourly
 `data/journal-market.json`. It can re-price a repeated route only while that route is listed. The route planner,
-game-log watcher and on-demand scans only exist in the local app. The hosted page counts visits anonymously with
+game-log watcher and on-demand scans only exist in the local app. **Custom chains ("My routes"):** in Opportunities and Journal (desktop and phone), *+ Custom chain* lets you pick
+your own round trip; it is priced on the latest hourly data with the scanner's cost model (spread, impact, whole items,
+gold) and can be saved, opened in Details or logged as a trade. Saved routes stay in that browser and go into journal
+backups. On the hosted page the pricing runs in the browser (`frontend/src/routeModel.ts` on `data/route-graph.json`);
+`tests/test_route_model.py` checks it gives the same numbers as the Python model. The hosted page counts visits anonymously with
 [GoatCounter](https://www.goatcounter.com/) (no cookies, no personal data); the local app sends nothing.
 
 ## Quick start

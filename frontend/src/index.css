@@ -192,3 +192,18 @@ nav button { white-space: nowrap; }
 .open-trade-nums { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 900px) { .open-trade { grid-template-columns: 1fr; } }
 .brand .brand-by { color: var(--text); font-weight: 600; font-size: .85em; letter-spacing: 0; }
+/* custom chains */
+.chain-builder { width: min(720px, 96vw); }
+.cb-steps { display: grid; gap: 8px; margin: 12px 0; }
+.cb-step { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cb-n { width: 44px; color: var(--muted); font-size: 12px; text-transform: uppercase; }
+.cb-field { display: inline-flex; align-items: center; gap: 6px; }
+.cb-field input { width: 260px; }
+.cb-quick { display: inline-flex; gap: 4px; }
+.cb-quick button { padding: 4px 6px; }
+.cb-quick button.on { border-color: var(--accent); }
+.cb-result { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 8px 0 12px; display: grid; gap: 8px; }
+.cb-nums { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.cb-nums > span { display: grid; gap: 2px; }
+.cb-nums small { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+.my-routes { border-color: var(--accent); }

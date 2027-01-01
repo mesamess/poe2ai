@@ -7,6 +7,7 @@
  * Keep the maths in step with journal.py: price_legs, derive, gold, pnl, calibration.
  */
 import type { Json } from './api'
+import { loadRoutes, mergeRoutes } from './myRoutes'
 
 const KEY = 'poe2ai.journal.v1'
 const FORMAT = 'poe2ai-journal'
@@ -255,11 +256,11 @@ export function deleteTrade(id: number) {
 export function exportJournal(): { name: string; text: string; count: number } {
   const s = load()
   const day = new Date().toISOString().slice(0, 10)
-  return { name: `poe2ai-journal-${day}.json`, text: JSON.stringify({ ...s, exported_at: new Date().toISOString() }, null, 1), count: s.trades.length }
+  return { name: `poe2ai-journal-${day}.json`, text: JSON.stringify({ ...s, routes: loadRoutes(), exported_at: new Date().toISOString() }, null, 1), count: s.trades.length }
 }
 
 /** Merge a backup into this browser's journal; trades already here (same start time and steps) are skipped. */
-export function importJournal(text: string): { added: number; skipped: number } {
+export function importJournal(text: string): { added: number; skipped: number; routes: number } {
   let data: Json
   try { data = JSON.parse(text) } catch { return bad('That file isn\'t a journal backup (not valid JSON).') }
   if (data?.format !== FORMAT || !Array.isArray(data.trades)) bad('That file isn\'t a PoE2 AI journal backup.')
@@ -273,5 +274,5 @@ export function importJournal(text: string): { added: number; skipped: number } 
     s.trades.push({ ...t, id: s.next_id++ }); have.add(sig(t)); added++
   }
   store(s)
-  return { added, skipped }
+  return { added, skipped, routes: mergeRoutes(data.routes) }
 }

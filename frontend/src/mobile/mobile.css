@@ -185,3 +185,10 @@ button.m-card { cursor: pointer; } button.m-card:active { background: var(--pane
 .m-app .trade-steps td.r { text-align: left; white-space: nowrap; }
 .m-split { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .m-split small { font-size: 14px; color: var(--text); font-weight: 600; }
+/* My routes */
+.m-myroute { margin-bottom: 10px; }
+.m-myroute > .m-card, .m-myroute > button.m-card { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.m-myroute-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; background: var(--panel); border: 1px solid var(--border); border-top: none; border-radius: 0 0 10px 10px; }
+.m-myroute-actions button { padding: 9px; }
+.m-app .chain-builder .cb-field input { width: 100%; }
+.m-app .chain-builder .cb-field { flex: 1 1 200px; }

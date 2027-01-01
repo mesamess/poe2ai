@@ -6,6 +6,9 @@ import { useData, usePersisted } from '../useData'
 import { Plot } from '../components/Plot'
 import { Amt, Bar, ErrorBox, Gold, Icon, Loading, Ratio, confTone } from '../components/ui'
 import { MOpenTrades } from './journal'
+import { MMyRoutes } from './myroutes'
+import { SaveRouteButton } from '../components/MyRoutes'
+import { ROUTE_PREFIX } from '../myRoutes'
 import { M_PLOT_CONFIG, OppCard, RouteChain, Section, Segmented, Sheet, Stat, Tier, mPlotLayout } from './parts'
 
 // ------------------------------------------------------------------ home
@@ -78,7 +81,7 @@ const SORTS: Record<SortKey, ((o: Opportunity) => number) | null> = {
   best: null, net: o => o.net_profit_div, roi: o => o.net_roi, conf: o => o.confidence,
 }
 
-export function MOpps({ epoch, openOpp }: { epoch?: number; openOpp: (k: string) => void }) {
+export function MOpps({ epoch, openOpp, logTrade }: { epoch?: number; openOpp: (k: string) => void; logTrade: (d: TradeDraft) => void }) {
   // persisted like the desktop filters (and sharing their keys where the meaning is the same)
   const [start, setStart] = usePersisted<'' | 'divine' | 'exalted' | 'chaos'>('opp.start', '')
   const [tier, setTier] = usePersisted<'' | 'high_confidence' | 'theo'>('opp.mobile.tier', '')
@@ -108,6 +111,7 @@ export function MOpps({ epoch, openOpp }: { epoch?: number; openOpp: (k: string)
   }, [data, sort, maxGold])
   return (
     <>
+      <MMyRoutes epoch={epoch} logTrade={logTrade} openOpp={openOpp} />
       <div className="m-filters">
         <Segmented value={start} onChange={setStart} options={[['', 'Any start'], ['divine', 'Divine'], ['exalted', 'Exalted'], ['chaos', 'Chaos']]} />
         <div className="m-filter-row">
@@ -156,15 +160,18 @@ function StepCard({ l, i, cur }: { l: Leg; i: number; cur: CurrencyMap }) {
 }
 
 export function MOppSheet({ oppKey, onClose, logTrade }: { oppKey: string; onClose: () => void; logTrade: (d: TradeDraft) => void }) {
-  const { data, error } = useData<Json>(`/api/opportunities/detail?key=${encodeURIComponent(oppKey)}`)
+  const custom = oppKey.startsWith(ROUTE_PREFIX)
+  const { data, error } = useData<Json>(custom ? `/api/route/check?route=${encodeURIComponent(oppKey.slice(ROUTE_PREFIX.length))}`
+    : `/api/opportunities/detail?key=${encodeURIComponent(oppKey)}`)
   const o: Opportunity | undefined = data?.opportunity
   const cur: CurrencyMap = data?.currencies ?? {}
   const exPerDiv: number = data?.ex_per_div ?? 1
   return (
     <Sheet title="Trade details" onClose={onClose}>
       <ErrorBox error={error} />
-      {!o ? <Loading /> : (
+      {data?.ok === false ? <div className="m-card muted">{data.reason}</div> : !o ? <Loading /> : (
         <>
+          {custom && !data?.listed && <p className="m-note">Your custom route, priced on the latest hourly data with the scanner's cost model.</p>}
           <div className="m-card">
             <RouteChain cur={cur} route={o.route} />
             <div className="m-meta"><Tier tier={o.tier} /><span className={`badge status-${o.status}`}>{o.status}</span>
@@ -177,7 +184,8 @@ export function MOppSheet({ oppKey, onClose, logTrade }: { oppKey: string; onClo
             </div>
             <div className="m-gold" title={GOLD_HELP}><span>Gold fee</span><b><Gold v={o.gold} unknown={o.gold_unknown_legs} size={20} /></b>
               {o.gold_per_div_profit ? <small className="amt"><Gold v={o.gold_per_div_profit} size={14} /> per<Icon cur={cur} id="divine" size={14} />profit</small> : null}</div>
-            <button className="m-btn primary full" onClick={() => logTrade({ opp: o, oppKey: o.key, cur })}>+ Log a trade on this route</button>
+            <button className="m-btn primary full" onClick={() => logTrade({ opp: o, oppKey: data?.listed === false ? undefined : o.key, cur })}>+ Log a trade on this route</button>
+            <SaveRouteButton route={o.route} className="m-btn full" />
           </div>
 
           <Section title="Steps (at the best size)">
@@ -219,7 +227,7 @@ export function MOppSheet({ oppKey, onClose, logTrade }: { oppKey: string; onClo
               <div key={k} className="m-comp"><span>{COMPONENT_LABEL[k] ?? k}</span><Bar value={v * 100} tone={v >= 0.65 ? 'good' : v >= 0.4 ? 'warn' : 'bad'} /><b>{fmt(v * 100, 0)}</b></div>))}
             </div>
           </Section>
-          {data.variants.length > 0 && <p className="m-note">{data.variants.length} other route(s) exploit the same mispricing.</p>}
+          {(data.variants?.length ?? 0) > 0 && <p className="m-note">{data.variants.length} other route(s) exploit the same mispricing.</p>}
           <p className="m-note">Estimates from hourly averages of completed trades, not live order books. Fills are never guaranteed.</p>
         </>
       )}

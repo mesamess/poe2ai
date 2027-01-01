@@ -33,6 +33,7 @@ FIXED = {
     "/api/market/cross-source?min_discrepancy=15&limit=60": "market-cross-source.json",
     "/api/market/anomalies?limit=60": "market-anomalies.json",
     "/api/journal/market": "journal-market.json",     # browser-side journal on the hosted page
+    "/api/route/graph": "route-graph.json",           # browser-side pricing of custom chains
 }
 
 

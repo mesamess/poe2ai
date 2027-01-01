@@ -235,7 +235,7 @@ export function TradeDialog({ draft, currencies, onClose, onSaved }:
         {route && <div className="pad-b row gap"><RouteView cur={cur} route={route.filter(Boolean)} />
           {t && !editSteps && <button className="link" onClick={() => setEditSteps(true)}
             title="Change currencies, or add / remove steps (e.g. you went a different way than planned)">change steps</button>}</div>}
-        {draft.repeat && !t && <RepeatCheck check={check} cur={cur} />}
+        {draft.repeat && !t && <RepeatCheck check={check} cur={cur} past={!!draft.repeat.last?.length} />}
         <p className="muted small">Type what you actually gave and received at each step. Grey numbers are the tool's plan
           {planIn ? ` (${fmt(planIn, 0)} ${name(cur, start)} in → ${fmt(planOut, 1)} out)` : ''}; they are hints, not values.
           Tip: Ctrl+C a currency stack in game and paste it into a quantity box.</p>
@@ -319,16 +319,17 @@ function CurrencyInput({ cur, value, onChange }: { cur: CurrencyMap; value: stri
 }
 
 /** What the latest hour says about a route you're repeating. An estimate from the hourly digest, not a quote. */
-function RepeatCheck({ check, cur }: { check: Json; cur: CurrencyMap }) {
+function RepeatCheck({ check, cur, past }: { check: Json; cur: CurrencyMap; past: boolean }) {
+  const what = past ? 'Repeating a past route' : 'Your custom route'
   if (!check) return <div className="repeat-check muted small">Re-pricing this route on the latest hour…</div>
-  if (!check.ok) return <div className="repeat-check warn small">Repeating a past route. {check.reason} You can still log it by hand.</div>
+  if (!check.ok) return <div className="repeat-check warn small">{what}. {check.reason} You can still log it by hand.</div>
   const o = check.opportunity, a = check.at_size
   const line = (p: number, roi: number) => <b className={p > 0 ? 'good' : 'bad'}>{p > 0 ? '+' : ''}{fmt(p, 2)}<Icon cur={cur} id="divine" size={14} /> ({pct(roi, 1)})</b>
   const start = o.route[0]
   const good = (a?.completed ? a.net_profit_div : o.net_profit_div) > 0
   return (
     <div className={`repeat-check small ${good ? '' : 'warn'}`}>
-      <div><b>Repeating a past route</b> · {check.listed ? 'also in the current list' : 'not in the current list'} · latest-hour estimate, not a guaranteed price</div>
+      <div><b>{what}</b> · {check.listed ? 'also in the current list' : 'not in the current list'} · latest-hour estimate, not a guaranteed price</div>
       {a && (a.completed
         ? <div>At your last size ({fmt(a.units, 0)} {name(cur, start)}): {line(a.net_profit_div, a.net_roi)}{a.gold ? ` · ≈${compact(a.gold)} gold` : ''}</div>
         : <div className="bad">At your last size ({fmt(a.units, 0)} {name(cur, start)}) the route can't complete at the latest volumes.</div>)}

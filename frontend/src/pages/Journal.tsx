@@ -4,10 +4,12 @@ import { GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct } from '.
 import { useData, usePersisted } from '../useData'
 import { STATIC } from '../staticApi'
 import { exportJournal, importJournal } from '../localJournal'
+import { loadRoutes } from '../myRoutes'
+import { MyRoutesCard } from '../components/MyRoutes'
 import { Amt, Card, CurName, ErrorBox, Gold, GoldIcon, Icon, Kpi, Ratio, RouteView } from '../components/ui'
 import { Plot } from '../components/Plot'
 
-export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDraft) => void }) {
+export function Journal({ rev, logTrade, openOpp, epoch }: { rev: number; logTrade: (d: TradeDraft) => void; openOpp: (key: string) => void; epoch?: number }) {
   const trades = useData<Json>('/api/trades', 60000, [rev])
   const watch = useData<Json>(STATIC ? null : '/api/watchlist', 120000)
   const alerts = useData<Json>(STATIC ? null : '/api/alerts', 120000)
@@ -56,6 +58,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
         <div className="banner">Based on {cal.n_steps} logged steps, set <code>model.base_half_spread: {cal.suggested_base_half_spread}</code> in config.yaml
           so the scanner's cost estimates match what you actually pay.</div>)}
 
+      <MyRoutesCard epoch={epoch} logTrade={logTrade} openOpp={openOpp} />
       <Card title="Trades" right={<span className="row gap">
         {lastRep && <button onClick={() => logTrade({ repeat: repeatOf(lastRep)!, cur })}
           title={STATIC ? 'Start a new trade on the route you used last (re-priced if it is in the latest list; otherwise your last amounts are shown as hints)' : 'Start a new trade on the route you used last, re-priced on the latest hour (even if it\'s no longer listed)'}>↻ Repeat last route</button>}
@@ -243,8 +246,8 @@ export function BrowserStorageNote({ onImported }: { onImported: () => void }) {
   const upload = async (f: File | undefined) => {
     if (!f) return
     try {
-      const { added, skipped } = importJournal(await f.text())
-      setMsg(`Imported ${added} trade${added === 1 ? '' : 's'}${skipped ? ` (${skipped} already here or unreadable, skipped)` : ''}.`)
+      const { added, skipped, routes } = importJournal(await f.text())
+      setMsg(`Imported ${added} trade${added === 1 ? '' : 's'}${skipped ? ` (${skipped} already here or unreadable, skipped)` : ''}${routes ? ` and ${routes} saved route${routes === 1 ? '' : 's'}` : ''}.`)
       onImported()
     } catch (e) { setMsg((e as Error).message) }
     if (fileRef.current) fileRef.current.value = ''
@@ -275,8 +278,8 @@ export function saveFile(name: string, text: string) {
 /** Local app: download the server's journal as a backup file (importable on the hosted page). */
 export async function exportLocalJournal() {
   try {
-    const d = await api.get('/api/trades/export')
-    saveFile(`poe2ai-journal-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d, null, 1))
+    const d = await api.get('/api/trades/export')          // + this browser's saved routes
+    saveFile(`poe2ai-journal-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ ...d, routes: loadRoutes() }, null, 1))
   } catch (e) { alert(`Export failed: ${(e as Error).message}`) }
 }
 
