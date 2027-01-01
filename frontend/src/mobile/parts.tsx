@@ -1,11 +1,11 @@
 /** Small building blocks shared by the mobile pages. */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { CurrencyMap, Opportunity } from '../api'
-import { fmt, goldText, minutes, name, pct } from '../format'
+import { fmt, minutes, name, pct } from '../format'
 import { TIER_LABEL } from '../format'
-import { Icon, confTone } from '../components/ui'
+import { Amt, Gold, Icon, confTone } from '../components/ui'
 
-export const Stat = ({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: string }) => (
+export const Stat = ({ label, value, sub, tone }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: string }) => (
   <div className={`m-stat ${tone ?? ''}`}>
     <div className="m-stat-l">{label}</div>
     <div className="m-stat-v">{value}</div>
@@ -39,13 +39,13 @@ export function OppCard({ o, cur, onOpen }: { o: Opportunity; cur: CurrencyMap; 
     <button className={`m-card m-opp m-status-${o.status}`} onClick={onOpen}>
       <RouteChain cur={cur} route={o.route} />
       <div className="m-stats3">
-        <Stat label="Net profit" value={<>{fmt(o.net_profit_div, 2)}<small> div</small></>} tone={o.net_profit_div > 0 ? 'good' : 'bad'} />
+        <Stat label="Net profit" value={<Amt cur={cur} id="divine" v={o.net_profit_div} size={18} />} tone={o.net_profit_div > 0 ? 'good' : 'bad'} />
         <Stat label="ROI" value={pct(o.net_roi)} />
         <Stat label="Confidence" value={fmt(o.confidence, 0)} tone={confTone(o.confidence)} />
       </div>
       <div className="m-meta">
-        <span>{fmt(o.invested_units, 0)} {name(cur, o.start)} in</span><span>·</span>
-        <span>{minutes(o.minutes)}</span><span>·</span><span>{goldText(o.gold, o.gold_unknown_legs)}</span>
+        <span className="amt"><Amt cur={cur} id={o.start} v={o.invested_units} d={0} size={14} /> in</span><span>·</span>
+        <span>{minutes(o.minutes)}</span><span>·</span><Gold v={o.gold} unknown={o.gold_unknown_legs} size={14} />
         <Tier tier={o.tier} />
         {o.status !== 'profitable' && <span className={`badge status-${o.status}`}>{o.status}</span>}
         {o.execution_style === 'flip' && <span className="badge style-flip">flip</span>}

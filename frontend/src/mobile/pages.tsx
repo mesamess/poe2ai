@@ -1,7 +1,7 @@
 /** Mobile pages: Home, Trades (opportunities), Market, Stats and the two detail sheets. */
 import { useMemo, useState } from 'react'
 import type { CurrencyMap, Json, Leg, Opportunity, TradeDraft } from '../api'
-import { FLAG_HELP, GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct, signedPct } from '../format'
+import { FLAG_HELP, GOLD_HELP, compact, fmt, fmtSig, minutes, name, pct, signedPct } from '../format'
 import { useData, usePersisted } from '../useData'
 import { Plot } from '../components/Plot'
 import { Amt, Bar, ErrorBox, Gold, Icon, Loading, Ratio, confTone } from '../components/ui'
@@ -25,12 +25,12 @@ export function MHome({ status, openOpp, openCur, goTo }: {
           <div className="m-kicker">Best trade right now</div>
           <RouteChain cur={cur} route={best.route} />
           <div className="m-grid2">
-            <Stat label="Invest" value={`${fmt(best.invested_units, 0)} ${name(cur, best.start)}`} sub={`≈ ${fmt(best.invested_div, 1)} div`} />
-            <Stat label="Est. net profit" value={`${fmt(best.net_profit_div, 2)} div`} sub={`${pct(best.net_roi)} ROI`} tone="good" />
+            <Stat label="Invest" value={<Amt cur={cur} id={best.start} v={best.invested_units} d={0} size={20} />} sub={<span className="amt">≈ <Amt cur={cur} id="divine" v={best.invested_div} d={1} size={14} /></span>} />
+            <Stat label="Est. net profit" value={<Amt cur={cur} id="divine" v={best.net_profit_div} size={20} />} sub={`${pct(best.net_roi)} ROI`} tone="good" />
             <Stat label="Confidence" value={fmt(best.confidence, 0)} tone={confTone(best.confidence)} sub={`seen ${best.epochs_seen}h in a row`} />
             <Stat label="Time" value={minutes(best.minutes)} sub={`${best.n_steps} trades`} />
           </div>
-          <div className="m-gold"><span>Gold fee</span><b>{goldText(best.gold, best.gold_unknown_legs)}</b></div>
+          <div className="m-gold"><span>Gold fee</span><b><Gold v={best.gold} unknown={best.gold_unknown_legs} size={20} /></b></div>
           <div className="m-meta"><Tier tier={best.tier} /><span className={`badge status-${best.status}`}>{best.status}</span>
             <span className={`badge style-${best.execution_style}`}>{best.execution_style === 'flip' ? 'flip: post orders' : 'take orders'}</span>
             <span className="m-more">Steps ›</span></div>
@@ -44,7 +44,7 @@ export function MHome({ status, openOpp, openCur, goTo }: {
 
       <Section title="Market pulse">
         <div className="m-grid2">
-          <Stat label="1 Divine" value={`${fmt(status.ex_per_div, 1)} ex`} />
+          <Stat label={<span className="amt">1<Icon cur={cur} id="divine" size={14} /></span>} value={<Amt cur={cur} id="exalted" v={status.ex_per_div} d={1} size={20} />} />
           <Stat label="Opportunities" value={status.counts?.opportunity_families ?? '—'} sub={`${status.counts?.high_confidence ?? 0} high-confidence`} />
           {Object.entries(status.quote_bias_pct ?? {}).slice(0, 2).map(([k, v]) => (
             <Stat key={k} label={`Items in ${k}`} value={signedPct(v as number)} sub="vs fair value" tone={Math.abs(v as number) > 5 ? 'warn' : ''} />))}

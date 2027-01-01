@@ -184,3 +184,4 @@ nav button { white-space: nowrap; }
 .kpis.journal-kpis { display: flex; flex-wrap: wrap; }
 .kpis.journal-kpis > * { flex: 1 1 170px; min-width: 0; }
 .kpis.journal-kpis > .kpi:has(.kpi-name) { flex: 1.4 1 280px; }
+.amt { white-space: nowrap; }
