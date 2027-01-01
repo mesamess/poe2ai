@@ -70,7 +70,7 @@ export function MJournal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDr
   )
 }
 
-function TradeCard({ t, cur, onLog, onDelete, onPause }: { t: Json; cur: CurrencyMap; onLog: (d: TradeDraft) => void; onDelete: () => void; onPause: () => void }) {
+function TradeCard({ t, cur, onLog, onDelete, onPause }: { t: Json; cur: CurrencyMap; onLog: (d: TradeDraft) => void; onDelete?: () => void; onPause: () => void }) {
   const route: string[] = t.legs?.length ? [...t.legs.map((l: Json) => l.give_currency), t.legs[t.legs.length - 1].get_currency] : (t.route ?? [t.currency])
   const rep = t.status !== 'draft' ? repeatOf(t) : null
   return (
@@ -95,9 +95,24 @@ function TradeCard({ t, cur, onLog, onDelete, onPause }: { t: Json; cur: Currenc
         <button onClick={() => onLog({ trade: t, cur })}>{t.status === 'open' ? 'Finish' : t.status === 'draft' ? 'Continue' : 'Edit'}</button>
         {t.status === 'open' && <button onClick={onPause}>{t.paused ? 'Resume' : 'Pause'}</button>}
         {t.status === 'open' && <button onClick={() => onLog({ trade: t, cur, edit: true })}>Edit</button>}
-        {rep && <button onClick={() => onLog({ repeat: rep, cur })}>Repeat</button>}
-        <button className="bad" onClick={onDelete}>{t.status === 'draft' ? 'Discard' : 'Delete'}</button>
+        {rep && onDelete && <button onClick={() => onLog({ repeat: rep, cur })}>Repeat</button>}
+        {onDelete && <button className="bad" onClick={onDelete}>{t.status === 'draft' ? 'Discard' : 'Delete'}</button>}
       </div>
     </div>
+  )
+}
+
+/** Home: trades in progress (only while there is at least one): Finish / Pause / Edit. */
+export function MOpenTrades({ rev, logTrade, openJournal }: { rev: number; logTrade: (d: TradeDraft) => void; openJournal: () => void }) {
+  const trades = useData<Json>('/api/trades', 60000, [rev])
+  const open: Json[] = (trades.data?.items ?? []).filter((t: Json) => t.status === 'open')
+  const cur: CurrencyMap = trades.data?.currencies ?? {}
+  if (!open.length) return null
+  return (
+    <Section title={open.length === 1 ? 'Trade in progress' : `Trades in progress (${open.length})`}
+      right={<button className="m-link" onClick={openJournal}>Journal ›</button>}>
+      {open.map(t => <TradeCard key={t.id} t={t} cur={cur} onLog={logTrade}
+        onPause={async () => { await api.post(`/api/trades/${t.id}/pause?paused=${!t.paused}`); trades.reload() }} />)}
+    </Section>
   )
 }

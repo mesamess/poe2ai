@@ -5,11 +5,13 @@ import { FLAG_HELP, GOLD_HELP, compact, fmt, fmtSig, minutes, name, pct, signedP
 import { useData, usePersisted } from '../useData'
 import { Plot } from '../components/Plot'
 import { Amt, Bar, ErrorBox, Gold, Icon, Loading, Ratio, confTone } from '../components/ui'
+import { MOpenTrades } from './journal'
 import { M_PLOT_CONFIG, OppCard, RouteChain, Section, Segmented, Sheet, Stat, Tier, mPlotLayout } from './parts'
 
 // ------------------------------------------------------------------ home
-export function MHome({ status, openOpp, openCur, goTo }: {
-  status: Json; openOpp: (k: string) => void; openCur: (c: string) => void; goTo: (t: 'opps') => void
+export function MHome({ status, openOpp, openCur, goTo, rev, logTrade }: {
+  status: Json; openOpp: (k: string) => void; openCur: (c: string) => void; goTo: (t: 'opps' | 'journal') => void
+  rev: number; logTrade: (d: TradeDraft) => void
 }) {
   const epoch = status?.snapshot?.epoch
   const top = useData<Json>('/api/opportunities?limit=6', 60000, [epoch])
@@ -20,6 +22,7 @@ export function MHome({ status, openOpp, openCur, goTo }: {
   const rest = (top.data?.items ?? []).filter((o: Opportunity) => o.key !== best?.key).slice(0, 5)
   return (
     <>
+      <MOpenTrades rev={rev} logTrade={logTrade} openJournal={() => goTo('journal')} />
       {best ? (
         <button className="m-card m-hero" onClick={() => openOpp(best.key)}>
           <div className="m-kicker">Best trade right now</div>

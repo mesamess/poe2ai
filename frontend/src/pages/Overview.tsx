@@ -1,9 +1,10 @@
-import type { Json, Opportunity } from '../api'
+import type { Json, Opportunity, TradeDraft } from '../api'
+import { OpenTrades } from './Journal'
 import { ago, compact, fmt, hm, minutes, pct, signedPct, GOLD_HELP } from '../format'
 import { useData } from '../useData'
 import { Amt, Card, ErrorBox, Gold, Icon, Kpi, Loading, RouteView, StatusBadge, TierBadge, confTone } from '../components/ui'
 
-export function Overview({ status, openOpp }: { status: Json; openOpp: (key: string) => void }) {
+export function Overview({ status, openOpp, rev, logTrade, openJournal }: { status: Json; openOpp: (key: string) => void; rev: number; logTrade: (d: TradeDraft) => void; openJournal: () => void }) {
   const opps = useData<Json>('/api/opportunities?limit=10', 60000, [status?.snapshot?.epoch])
   const movers = useData<Json>('/api/analytics/movers', 120000, [status?.snapshot?.epoch])
   if (!status) return <Loading />
@@ -12,6 +13,7 @@ export function Overview({ status, openOpp }: { status: Json; openOpp: (key: str
   const snap = status.snapshot
   return (
     <div className="stack">
+      <OpenTrades rev={rev} logTrade={logTrade} openJournal={openJournal} />
       <div className="kpis">
         <Kpi label="League" value={status.league} sub={status.ex_per_div ? <span className="amt">1<Icon cur={cur} id="divine" size={15} />= <Amt cur={cur} id="exalted" v={status.ex_per_div} d={1} size={15} /></span> : ''} />
         <Kpi label="Market snapshot" value={snap ? ago(snap.snapshot_time) : '—'} tone={snap?.stale ? 'bad' : 'good'}

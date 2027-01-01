@@ -90,7 +90,7 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
         </div>
       )}
       <main>
-        {tab === 'Overview' && <Overview status={s} openOpp={setOpp} />}
+        {tab === 'Overview' && <Overview status={s} openOpp={setOpp} rev={journalRev} logTrade={setDraft} openJournal={() => setTab('Journal')} />}
         {tab === 'Opportunities' && <Opportunities epoch={epoch} openOpp={setOpp} logTrade={setDraft} />}
         {tab === 'Market' && <Market epoch={epoch} />}
         {tab === 'Analytics' && <Analytics epoch={epoch} />}

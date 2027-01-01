@@ -4,7 +4,7 @@ import { GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct } from '.
 import { useData, usePersisted } from '../useData'
 import { STATIC } from '../staticApi'
 import { exportJournal, importJournal } from '../localJournal'
-import { Card, CurName, ErrorBox, GoldIcon, Icon, Kpi, Ratio, RouteView } from '../components/ui'
+import { Amt, Card, CurName, ErrorBox, Gold, GoldIcon, Icon, Kpi, Ratio, RouteView } from '../components/ui'
 import { Plot } from '../components/Plot'
 
 export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDraft) => void }) {
@@ -278,4 +278,37 @@ export async function exportLocalJournal() {
     const d = await api.get('/api/trades/export')
     saveFile(`poe2ai-journal-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d, null, 1))
   } catch (e) { alert(`Export failed: ${(e as Error).message}`) }
+}
+
+/** Overview: trades in progress (shown only while there is at least one), with finish / pause / edit. */
+export function OpenTrades({ rev, logTrade, openJournal }: { rev: number; logTrade: (d: TradeDraft) => void; openJournal: () => void }) {
+  const trades = useData<Json>('/api/trades', 60000, [rev])
+  const open: Json[] = (trades.data?.items ?? []).filter((t: Json) => t.status === 'open')
+  const cur = trades.data?.currencies ?? {}
+  if (!open.length) return null
+  const routeOf = (t: Json): string[] => t.legs?.length ? [...t.legs.map((l: Json) => l.give_currency), t.legs[t.legs.length - 1].get_currency] : (t.route ?? [t.currency])
+  const pause = async (t: Json) => { await api.post(`/api/trades/${t.id}/pause?paused=${!t.paused}`); trades.reload() }
+  return (
+    <Card title={open.length === 1 ? 'Trade in progress' : `Trades in progress (${open.length})`} className="open-trades"
+      right={<button className="link" onClick={openJournal}>Journal →</button>}>
+      {open.map(t => (
+        <div key={t.id} className="open-trade">
+          <div className="open-trade-route"><RouteView cur={cur} route={routeOf(t)} />{t.notes && <div className="muted small">{t.notes}</div>}</div>
+          <div className="open-trade-nums">
+            {t.paused ? <span className="badge paused">paused</span> : <span className="badge open">in progress</span>}
+            {t.started_at && <LiveTimer t={t} />}
+            <span className="muted">in</span> {t.amount_in != null ? <Amt cur={cur} id={t.currency} v={t.amount_in} d={0} size={18} /> : '—'}
+            {t.amount_out != null ? <><span className="muted">out</span> <Amt cur={cur} id={t.currency} v={t.amount_out} d={0} size={18} />
+              {t.profit != null && <b className={t.profit >= 0 ? 'good' : 'bad'}>{t.profit >= 0 ? '+' : ''}{fmt(t.profit, 1)}</b>}</>
+              : t.expected_out != null && <><span className="muted" title="What the model expected at your size">expected</span> <Amt cur={cur} id={t.currency} v={t.expected_out} d={1} size={18} /></>}
+            {t.gold ? <span title={GOLD_HELP}><Gold v={t.gold} unknown={t.gold_unknown_legs} size={18} /></span> : null}
+          </div>
+          <div className="row gap">
+            <button className="primary" onClick={() => logTrade({ trade: t, cur })}>Finish</button>
+            <button onClick={() => pause(t)}>{t.paused ? 'Resume' : 'Pause'}</button>
+            <button onClick={() => logTrade({ trade: t, cur, edit: true })}>Edit</button>
+          </div>
+        </div>))}
+    </Card>
+  )
 }

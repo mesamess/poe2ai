@@ -58,7 +58,7 @@ export function MobileApp({ onDesktop }: { onDesktop: () => void }) {
       {STATIC && meta && <div className="m-banner">Read-only copy · updated {ago(new Date(meta.generated_at * 1000).toISOString())} · refreshes hourly</div>} */}
 
       <main className="m-main">
-        {tab === 'home' && <MHome status={s} openOpp={opp.open} openCur={cur.open} goTo={setTab} />}
+        {tab === 'home' && <MHome status={s} openOpp={opp.open} openCur={cur.open} goTo={setTab} rev={journalRev} logTrade={draft.open} />}
         {tab === 'opps' && <MOpps epoch={epoch} openOpp={opp.open} />}
         {tab === 'market' && <MMarket epoch={epoch} openCur={cur.open} />}
         {tab === 'stats' && <MStats epoch={epoch} openCur={cur.open} />}

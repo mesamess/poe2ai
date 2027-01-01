@@ -185,3 +185,9 @@ nav button { white-space: nowrap; }
 .kpis.journal-kpis > * { flex: 1 1 170px; min-width: 0; }
 .kpis.journal-kpis > .kpi:has(.kpi-name) { flex: 1.4 1 280px; }
 .amt { white-space: nowrap; }
+/* Overview: trades in progress */
+.open-trades { border-color: var(--warn); }
+.open-trade { display: grid; grid-template-columns: minmax(0, 1.4fr) auto auto; gap: 8px 18px; align-items: center; padding: 8px 0; }
+.open-trade + .open-trade { border-top: 1px solid var(--border); }
+.open-trade-nums { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 900px) { .open-trade { grid-template-columns: 1fr; } }
