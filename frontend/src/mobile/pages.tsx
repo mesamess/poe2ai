@@ -308,7 +308,7 @@ export function MStats({ epoch, openCur }: { epoch?: number; openCur: (c: string
   const cur: CurrencyMap = rk.data?.currencies ?? {}
   const rows: Json[] = !rk.data ? [] : view === 'trend'
     ? [...rk.data.trending_up.slice(0, 8), ...rk.data.trending_down.slice(0, 8)] : rk.data[view].slice(0, 20)
-  const value = (r: Json) => view === 'liquidity' ? `${compact(r.volume_ex)} ex/h`
+  const value = (r: Json) => view === 'liquidity' ? <span className="amt">{compact(r.volume_ex)}<Icon cur={cur} id="exalted" size={15} />/h</span>
     : view === 'volatility' ? `${pct(r.volatility_daily)} /day`
       : view === 'trend' ? `${signedPct((r.trend_long ?? 0) * 100)} /day` : signedPct(r.change_pct)
   const tone = (r: Json) => view === 'liquidity' || view === 'volatility' ? '' : ((view === 'trend' ? r.trend_long : r.change_pct) ?? 0) >= 0 ? 'good' : 'bad'

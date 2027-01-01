@@ -4,7 +4,7 @@ import { compact, fmt, fmtSig, name, pct, signedPct } from '../format'
 import { useData } from '../useData'
 import { Plot } from '../components/Plot'
 import { Table, type Column } from '../components/Table'
-import { Card, CurName, ErrorBox, Loading } from '../components/ui'
+import { Amt, Card, CurName, ErrorBox, Icon, Loading } from '../components/ui'
 import { CurrencyDetail } from './Market'
 
 export function Analytics({ epoch }: { epoch?: number }) {
@@ -23,7 +23,7 @@ export function Analytics({ epoch }: { epoch?: number }) {
     { key: 'ts', label: 'Trend 24h', align: 'right', value: r => r.trend_short, render: r => pct(r.trend_short) },
     { key: 'tl', label: 'Trend 7d', align: 'right', value: r => r.trend_long, render: r => pct(r.trend_long) },
     { key: 'z', label: 'Last move z', align: 'right', value: r => r.last_return_z, render: r => <span className={Math.abs(r.last_return_z ?? 0) > 3 ? 'warn' : ''}>{fmt(r.last_return_z, 1)}</span> },
-    { key: 'vol', label: 'Volume/h', align: 'right', value: r => r.volume_ex, render: r => compact(r.volume_ex) },
+    { key: 'vol', label: <span className="amt">Volume/h<Icon cur={cur} id="exalted" size={15} /></span>, align: 'right', value: r => r.volume_ex, render: r => <span className="amt">{compact(r.volume_ex)}<Icon cur={cur} id="exalted" size={15} /></span> },
   ]
 
   return (
@@ -37,9 +37,9 @@ export function Analytics({ epoch }: { epoch?: number }) {
           <Card title="Ranking by liquidity (hourly traded value)">
             <Table<Json> rows={rk.data.liquidity} onRowClick={r => setSel(r.currency_id)} maxRows={20} initialSort="vol" columns={[
               { key: 'c', label: 'Currency', value: r => name(cur, r.currency_id), render: r => <CurName cur={cur} id={r.currency_id} /> },
-              { key: 'vol', label: 'Volume/h (ex)', align: 'right', value: r => r.volume_ex, render: r => compact(r.volume_ex) },
+              { key: 'vol', label: <span className="amt">Volume/h<Icon cur={cur} id="exalted" size={15} /></span>, align: 'right', value: r => r.volume_ex, render: r => <span className="amt">{compact(r.volume_ex)}<Icon cur={cur} id="exalted" size={15} /></span> },
               { key: 'p', label: 'Pairs', align: 'right', value: r => r.n_pairs, render: r => r.n_pairs },
-              { key: 'val', label: 'Value (ex)', align: 'right', value: r => r.value_ex, render: r => fmtSig(r.value_ex, 4) },
+              { key: 'val', label: <span className="amt">Value<Icon cur={cur} id="exalted" size={15} /></span>, align: 'right', value: r => r.value_ex, render: r => <Amt cur={cur} id="exalted" v={r.value_ex} d={4} size={15} fmtFn={fmtSig} /> },
             ]} />
           </Card>
           <Card title="Unusual movements (latest hourly move vs its own history)">
@@ -77,7 +77,8 @@ export function Analytics({ epoch }: { epoch?: number }) {
           <p className="muted small">All sources read the same in-game exchange, so large gaps usually mean a thin item, stale data or a methodology difference. They are not a second market.</p>
           {cross.data && <Table<Json> rows={cross.data.items} maxRows={25} initialSort="d" columns={[
             { key: 'c', label: 'Currency', value: r => name(cross.data.currencies, r.currency_id), render: r => <CurName cur={cross.data.currencies} id={r.currency_id} /> },
-            ...['consensus', 'poe.ninja', 'poe2db'].map(src => ({ key: src, label: src, align: 'right' as const, value: (r: Json) => r.values_div[src], render: (r: Json) => fmtSig(r.values_div[src], 4) })),
+            ...['consensus', 'poe.ninja', 'poe2db'].map(src => ({ key: src, label: <span className="amt">{src}<Icon cur={cross.data.currencies} id="divine" size={15} /></span>, align: 'right' as const, value: (r: Json) => r.values_div[src],
+              render: (r: Json) => r.values_div[src] == null ? '—' : <Amt cur={cross.data.currencies} id="divine" v={r.values_div[src]} d={4} size={15} fmtFn={fmtSig} /> })),
             { key: 'd', label: 'Gap', align: 'right', value: r => r.max_discrepancy_pct, render: r => <span className={r.max_discrepancy_pct > 45 ? 'bad' : 'warn'}>{fmt(r.max_discrepancy_pct, 0)}%</span> },
           ]} />}
         </Card>
@@ -90,7 +91,7 @@ export function Analytics({ epoch }: { epoch?: number }) {
           { key: 'r', label: 'Rate', align: 'right', value: r => r.rate, render: r => `1 : ${fmtSig(r.rate, 4)}` },
           { key: 'd', label: 'Deviation', align: 'right', value: r => r.deviation_pct, render: r => signedPct(r.deviation_pct, 0) },
           { key: 'u', label: 'Units traded', align: 'right', value: r => Math.min(r.vol_a, r.vol_b), render: r => `${compact(r.vol_a)} / ${compact(r.vol_b)}` },
-          { key: 'v', label: 'Value/h (ex)', align: 'right', value: r => r.value_ex, render: r => compact(r.value_ex) },
+          { key: 'v', label: <span className="amt">Value/h<Icon cur={cur} id="exalted" size={15} /></span>, align: 'right', value: r => r.value_ex, render: r => <span className="amt">{compact(r.value_ex)}<Icon cur={cur} id="exalted" size={15} /></span> },
         ]} />}
       </Card>
       {sel && <CurrencyDetail cid={sel} onClose={() => setSel(null)} />}
