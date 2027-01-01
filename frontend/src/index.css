@@ -127,3 +127,8 @@ tr.draft-row td { opacity: .8; }
 .brand .brand-short { opacity: 0; }
 .brand.short .brand-long { opacity: 0; }
 .brand.short .brand-short { opacity: 1; }
+/* Journal "Realized profit": large figure that fills the box */
+.kpi-big { font-size: 34px; line-height: 1.15; gap: 8px; margin-top: 6px; }
+.kpi-big .kpi-name { font-size: 20px; }
+.kpi-v:has(.kpi-big) { white-space: normal; overflow: visible; }
+.kpi-big { flex-wrap: wrap; row-gap: 0; white-space: normal; }
