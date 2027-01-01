@@ -4,6 +4,7 @@ import { api, type CurrencyMap, type Json, type TradeDraft } from '../api'
 import { hm } from '../format'
 import { useData } from '../useData'
 import { STATIC } from '../staticApi'
+import { byline } from '../byline'
 import { RateStrip } from '../components/RateStrip'
 import { MCurrencySheet, MHome, MMarket, MOppSheet, MOpps, MStats } from './pages'
 import { useSheet } from './parts'
@@ -46,7 +47,7 @@ export function MobileApp({ onDesktop }: { onDesktop: () => void }) {
   return (
     <div className="m-app">
       <header className="m-top">
-        <a className="m-brand" href="#" aria-label="Go to Home" onClick={e => { e.preventDefault(); setTab('home') }}><span>Arbitrage Intelligence</span></a>
+        <MBrand onClick={() => setTab('home')} />
         <div className="m-top-status">
           <span className={`dot ${s?.snapshot?.stale ? 'bad' : 'good'}`} />
           {s ? <>data {hm(s.snapshot?.window_start)}–{hm(s.snapshot?.snapshot_time)}</> : 'loading…'}
@@ -83,5 +84,19 @@ export function MobileApp({ onDesktop }: { onDesktop: () => void }) {
         onSaved={() => setJournalRev(r => r + 1)} />}
       {cur.sheet && <MCurrencySheet cid={cur.sheet} onClose={cur.close} />}
     </div>
+  )
+}
+
+/** Phone title: "AI by 爪乇丂卂爪乇丂丂" (gold "AI", white byline); a tap goes Home and shows "Arbitrage Intelligence" for a moment. */
+function MBrand({ onClick }: { onClick: () => void }) {
+  const [full, setFull] = useState(false)
+  const [by] = useState(byline)
+  useEffect(() => { if (!full) return; const t = setTimeout(() => setFull(false), 2500); return () => clearTimeout(t) }, [full])
+  return (
+    <a className={`m-brand${full ? ' full' : ''}`} href="#" aria-label="Arbitrage Intelligence by mesamess: go to Home"
+      onClick={e => { e.preventDefault(); setFull(true); onClick() }}>
+      <span className="m-brand-short" aria-hidden><span>AI</span> <small className="brand-by">by {by}</small></span>
+      <span className="m-brand-long" aria-hidden><span>Arbitrage Intelligence</span></span>
+    </a>
   )
 }

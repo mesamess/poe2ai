@@ -5,6 +5,7 @@ import { useData } from './useData'
 import { TradeDialog } from './components/TradeDialog'
 import { RateStrip } from './components/RateStrip'
 import { STATIC } from './staticApi'
+import { byline } from './byline'
 // import { ago } from './format'   // hidden read-only banner
 import { Analytics } from './pages/Analytics'
 import { Journal } from './pages/Journal'
@@ -105,26 +106,11 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
   )
 }
 
-const BYLINE = '\u722A\u4E47\u4E02\u5342\u722A\u4E47\u4E02\u4E02'   // 爪乇丂卂爪乇丂丂 ("mesamess" in look-alike characters)
-
-/** True when this device has a font for every character of `text`: each one must draw differently from a
- *  character no font has (which shows as the same empty box / nothing). */
-function canDraw(text: string): boolean {
-  try {
-    const c = document.createElement('canvas'); c.width = c.height = 24
-    const g = c.getContext('2d'); if (!g) return true
-    g.font = '20px monospace'; g.textBaseline = 'top'
-    const draw = (ch: string) => { g.clearRect(0, 0, 24, 24); g.fillText(ch, 2, 2); return c.toDataURL() }
-    const missing = draw('\uFFFF')
-    return [...new Set(text)].every(ch => draw(ch) !== missing)
-  } catch { return true }
-}
-
 /** Site title: "AI by 爪乇丂卂爪乇丂丂" ("by mesamess" where those characters can't be drawn); hovering (or
  *  clicking/tapping) unwinds it to just "Arbitrage Intelligence" until the pointer leaves. */
 function Brand({ onClick }: { onClick: () => void }) {
   const [full, setFull] = useState(false)
-  const [by] = useState(() => (canDraw(BYLINE) ? BYLINE : 'mesamess'))
+  const [by] = useState(byline)
   return (
     <a className={`brand${full ? ' full' : ''}`} href="#Overview" aria-label={`Arbitrage Intelligence by mesamess: go to Overview`}
       onMouseEnter={() => setFull(true)} onMouseLeave={() => setFull(false)} onBlur={() => setFull(false)}

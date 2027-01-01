@@ -192,3 +192,11 @@ button.m-card { cursor: pointer; } button.m-card:active { background: var(--pane
 .m-myroute-actions button { padding: 9px; }
 .m-app .chain-builder .cb-field input { width: 100%; }
 .m-app .chain-builder .cb-field { flex: 1 1 200px; }
+/* phone title: "AI by …", a tap unwinds it to "Arbitrage Intelligence" for a moment */
+.m-brand { display: inline-grid; }
+.m-brand > span { grid-area: 1 / 1; justify-self: start; }
+.m-brand .m-brand-short { transition: opacity .2s ease; }
+.m-brand .m-brand-long { clip-path: inset(0 100% 0 0); opacity: 0; transition: clip-path .45s ease, opacity .2s ease; }
+.m-brand.full .m-brand-short { opacity: 0; }
+.m-brand.full .m-brand-long { clip-path: inset(0 0 0 0); opacity: 1; }
+.m-brand .brand-by { color: var(--text); font-weight: 600; font-size: .85em; }
