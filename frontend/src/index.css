@@ -191,3 +191,4 @@ nav button { white-space: nowrap; }
 .open-trade + .open-trade { border-top: 1px solid var(--border); }
 .open-trade-nums { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 900px) { .open-trade { grid-template-columns: 1fr; } }
+.brand .brand-by { color: var(--text); font-weight: 600; font-size: .85em; letter-spacing: 0; }
