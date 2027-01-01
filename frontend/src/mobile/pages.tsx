@@ -1,6 +1,6 @@
 /** Mobile pages: Home, Trades (opportunities), Market, Stats and the two detail sheets. */
 import { useMemo, useState } from 'react'
-import type { CurrencyMap, Json, Leg, Opportunity } from '../api'
+import type { CurrencyMap, Json, Leg, Opportunity, TradeDraft } from '../api'
 import { FLAG_HELP, GOLD_HELP, compact, fmt, fmtSig, goldText, minutes, name, pct, signedPct } from '../format'
 import { useData, usePersisted } from '../useData'
 import { Plot } from '../components/Plot'
@@ -152,7 +152,7 @@ function StepCard({ l, i, cur }: { l: Leg; i: number; cur: CurrencyMap }) {
   )
 }
 
-export function MOppSheet({ oppKey, onClose }: { oppKey: string; onClose: () => void }) {
+export function MOppSheet({ oppKey, onClose, logTrade }: { oppKey: string; onClose: () => void; logTrade: (d: TradeDraft) => void }) {
   const { data, error } = useData<Json>(`/api/opportunities/detail?key=${encodeURIComponent(oppKey)}`)
   const o: Opportunity | undefined = data?.opportunity
   const cur: CurrencyMap = data?.currencies ?? {}
@@ -175,6 +175,7 @@ export function MOppSheet({ oppKey, onClose }: { oppKey: string; onClose: () => 
             </div>
             <div className="m-gold" title={GOLD_HELP}><span>Gold fee</span><b>{goldText(o.gold, o.gold_unknown_legs)}</b>
               {o.gold_per_div_profit ? <small>{compact(o.gold_per_div_profit)} per div profit</small> : null}</div>
+            <button className="m-btn primary full" onClick={() => logTrade({ opp: o, oppKey: o.key, cur })}>+ Log a trade on this route</button>
           </div>
 
           <Section title="Steps (at the best size)">

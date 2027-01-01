@@ -538,7 +538,24 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
             "gold_unknown_legs": sum(r["gold_unknown_legs"] or 0 for r in real),
             "has_gold_fees": bool(fees),
             "calibration": journal.calibration(real, cfg.model),
-        }})
+        }, "currencies": names()})
+
+    LEG_KEYS = ("give_currency", "get_currency", "give_qty", "get_qty", "expected_get_qty",
+                "market_rate", "model_rate", "model_half_spread", "model_impact")
+    TRADE_KEYS = ("id", "status", "created_at", "started_at", "finished_at", "opportunity_key", "route", "notes",
+                  "description", "currency", "amount_in", "amount_out", "expected_out", "leftover_ex",
+                  "league", "snapshot_epoch")
+
+    @app.get("/api/trades/export")
+    def export_trades() -> dict[str, Any]:
+        """The whole journal as a backup file, in the same format as the hosted page's browser journal
+        (frontend/src/localJournal.ts), so it can be imported there too."""
+        rows = repo.trades()
+        trades = [{**{k: t.get(k) for k in TRADE_KEYS}, "status": t.get("status") or "closed",
+                   "legs": [{k: leg.get(k) for k in LEG_KEYS} for leg in t.get("legs", [])]} for t in rows]
+        return _clean({"format": "poe2ai-journal", "version": 1, "source": "local-app",
+                       "exported_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                       "next_id": max((t["id"] for t in trades), default=0) + 1, "trades": trades})
 
     @app.post("/api/trades")
     def add_trade(t: TradeIn) -> dict[str, Any]:

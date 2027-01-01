@@ -72,7 +72,7 @@ button.m-card { cursor: pointer; } button.m-card:active { background: var(--pane
 .m-foot { text-align: center; color: var(--muted); font-size: 12px; padding: 18px 8px 12px; }
 .m-foot a { color: var(--blue); }
 
-.m-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr);
+.m-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr);
   background: rgba(22,27,34,.97); backdrop-filter: blur(8px); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); }
 .m-tabs button { background: none; border: none; border-radius: 0; padding: 8px 0 7px; display: flex; flex-direction: column; align-items: center; gap: 2px;
   color: var(--muted); font-size: 11.5px; cursor: pointer; }
@@ -130,3 +130,56 @@ button.m-card { cursor: pointer; } button.m-card:active { background: var(--pane
 .m-app .m-rates { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 8px; font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .m-app .m-rates .rate { display: inline-flex; align-items: center; gap: 2px; }
 .m-app .m-rates .rate .muted { margin: 0 1px; }
+
+/* ---- journal */
+.m-app .m-btn { background: var(--panel2); border: 1px solid var(--border); color: var(--text); border-radius: 10px; padding: 10px 14px; font-size: 15px; font-weight: 600; }
+.m-app .m-btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1408; }
+.m-app .m-btn.full { width: 100%; margin-top: 12px; }
+.m-journal-actions { display: flex; gap: 8px; margin: 4px 0 12px; }
+.m-journal-actions .m-btn { flex: 1; }
+.m-journal-chart { padding: 6px; margin-top: 10px; }
+.m-journal-chart .kpi { background: none; border: none; padding: 4px; }
+.m-trade { display: grid; gap: 8px; margin-bottom: 10px; }
+.m-trade.open { border-left: 3px solid var(--accent); }
+.m-trade.draft { border-style: dashed; }
+.m-trade-top { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.m-trade-time { margin-left: auto; color: var(--muted); font-size: 13px; }
+.m-trade-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.m-trade-nums > div { display: grid; }
+.m-trade-nums span { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .3px; }
+.m-trade-nums b { font-size: 15px; }
+.m-trade-nums small { color: var(--muted); font-size: 12px; }
+.m-trade-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.m-trade-actions button { flex: 1; background: var(--panel2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 6px; font-size: 14px; }
+.m-trade-actions button.bad { color: var(--bad); }
+.m-app .local-note { margin: 12px 0; font-size: 13px; }
+
+/* ---- trade dialog as a full-screen sheet */
+.m-app .modal-back { padding: 0; align-items: stretch; z-index: 60; }
+.m-app .modal { width: 100%; max-height: none; height: 100%; border: none; border-radius: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: calc(10px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom)); font-size: 15px; }
+.m-app .modal input, .m-app .modal textarea, .m-app .modal select { font-size: 16px; }   /* no zoom-on-focus on iPhone */
+.m-app .modal .row.end { flex-wrap: wrap; justify-content: stretch; }
+.m-app .modal .row.end > button { flex: 1 1 45%; padding: 10px; }
+.m-app .modal .filters { flex-wrap: wrap; }
+.m-app .trade-sum { flex-wrap: wrap; gap: 6px 14px; }
+/* steps: one card per step instead of a wide table */
+.m-app .trade-steps thead { display: none; }
+.m-app .trade-steps, .m-app .trade-steps tbody { display: block; }
+.m-app .trade-steps tr { display: grid; grid-template-columns: 22px 1fr 1fr 1fr; gap: 4px 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.m-app .trade-steps td { padding: 0; border: none; text-align: left; }
+.m-app .trade-steps td:nth-child(1) { grid-row: 1 / span 3; color: var(--muted); font-weight: 700; padding-top: 6px; }
+.m-app .trade-steps td:nth-child(2), .m-app .trade-steps td:nth-child(3) { grid-column: 2 / span 3; }
+.m-app .trade-steps td:nth-child(7) { grid-column: 2 / span 3; }
+.m-app .trade-steps td:nth-child(7):empty { display: none; }
+.m-app .trade-steps td::before { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .3px; }
+.m-app .trade-steps td:nth-child(2)::before { content: 'Gave'; }
+.m-app .trade-steps td:nth-child(3)::before { content: 'Received'; }
+.m-app .trade-steps td:nth-child(4)::before { content: 'Your rate'; }
+.m-app .trade-steps td:nth-child(5)::before { content: 'Plan rate'; }
+.m-app .trade-steps td:nth-child(6)::before { content: 'vs plan'; }
+.m-app .trade-steps .qty input[inputmode] { width: 96px; }
+.m-app .trade-steps .curname span { max-width: 190px; }
+.m-journal-actions .m-btn { white-space: nowrap; padding: 12px 10px; }
+.m-trade-nums b .amt { margin: 0; }
+.m-app .trade-steps td.r { text-align: left; white-space: nowrap; }

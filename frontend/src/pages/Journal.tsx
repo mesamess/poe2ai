@@ -45,6 +45,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
       <Card title="Trades" right={<span className="row gap">
         {lastRep && <button onClick={() => logTrade({ repeat: repeatOf(lastRep)!, cur })}
           title={STATIC ? 'Start a new trade on the route you used last (re-priced if it is in the latest list; otherwise your last amounts are shown as hints)' : 'Start a new trade on the route you used last, re-priced on the latest hour (even if it\'s no longer listed)'}>↻ Repeat last route</button>}
+        {!STATIC && <button onClick={exportLocalJournal} title="Download every trade as a backup file (the same format the hosted page's Journal can import)">Export backup</button>}
         <button className="primary" onClick={() => logTrade({})}>+ Log a trade</button></span>}>
         <ErrorBox error={trades.error} />
         {STATIC && <BrowserStorageNote onImported={trades.reload} />}
@@ -132,7 +133,7 @@ export function Journal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDra
 const CHART_CONFIG = { displayModeBar: false }
 
 /** Running clock for a trade in progress: time since it was started, ticking every second. */
-function LiveTimer({ since }: { since: string }) {
+export function LiveTimer({ since }: { since: string }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   const sec = Math.max(0, Math.floor((now - Date.parse(since)) / 1000))
@@ -157,7 +158,7 @@ const bucketLabel = (ms: number, b: Bucket) => b === 'hour'
     : `week of ${new Date(ms).toLocaleDateString([], { day: '2-digit', month: 'short' })}`
 
 /** Realized profit (div) per hour / day / week, as a running total up to now: replaces the win-rate box. */
-function ProfitChart({ items }: { items: Json[] }) {
+export function ProfitChart({ items }: { items: Json[] }) {
   const [bucket, setBucket] = usePersisted<Bucket>('journal.profitBucket', 'day')
   const trades = items.filter(t => t.status === 'closed' && t.profit_div != null && (t.finished_at || t.created_at))
     .map(t => ({ at: Date.parse(t.finished_at ?? t.created_at), p: t.profit_div as number }))
@@ -208,16 +209,12 @@ function ProfitChart({ items }: { items: Json[] }) {
 }
 
 /** Hosted page only: the journal lives in this browser, so offer a backup file (and say so plainly). */
-function BrowserStorageNote({ onImported }: { onImported: () => void }) {
+export function BrowserStorageNote({ onImported }: { onImported: () => void }) {
   const [msg, setMsg] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const download = () => {
     const { name, text, count } = exportJournal()
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-    a.download = name
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    saveFile(name, text)
     setMsg(`Saved ${count} trade${count === 1 ? '' : 's'} to ${name}.`)
   }
   const upload = async (f: File | undefined) => {
@@ -241,4 +238,21 @@ function BrowserStorageNote({ onImported }: { onImported: () => void }) {
       {msg && <span className="small">{msg}</span>}
     </div>
   )
+}
+
+/** Download text as a file (no server round trip). */
+export function saveFile(name: string, text: string) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+/** Local app: download the server's journal as a backup file (importable on the hosted page). */
+export async function exportLocalJournal() {
+  try {
+    const d = await api.get('/api/trades/export')
+    saveFile(`poe2ai-journal-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d, null, 1))
+  } catch (e) { alert(`Export failed: ${(e as Error).message}`) }
 }

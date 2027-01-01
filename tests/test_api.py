@@ -44,3 +44,16 @@ def test_route_check_needs_data_and_a_round_trip(tmp_path):
 def test_journal_market_needs_data(tmp_path):
     with make_client(tmp_path) as c:
         assert c.get("/api/journal/market").status_code == 503
+
+
+def test_journal_export_matches_browser_backup_format(tmp_path):
+    with make_client(tmp_path) as c:
+        c.post("/api/trades", json={"status": "closed", "legs": [
+            {"give_currency": "divine", "get_currency": "chaos", "give_qty": 10, "get_qty": 200},
+            {"give_currency": "chaos", "get_currency": "divine", "give_qty": 200, "get_qty": 11}]})
+        d = c.get("/api/trades/export").json()
+        assert d["format"] == "poe2ai-journal" and d["version"] == 1 and d["next_id"] == 2
+        t = d["trades"][0]
+        assert t["status"] == "closed" and t["amount_in"] == 10 and t["amount_out"] == 11
+        assert [(l["give_currency"], l["get_qty"]) for l in t["legs"]] == [("divine", 200), ("chaos", 11)]
+        assert isinstance(t["created_at"], float)

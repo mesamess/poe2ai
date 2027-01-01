@@ -58,20 +58,24 @@ export function OppCard({ o, cur, onOpen }: { o: Opportunity; cur: CurrencyMap; 
  * Full-screen sheet state that plays well with the phone's back button/gesture:
  * opening pushes a history entry, "back" closes the sheet instead of leaving the page.
  */
+let sheetSeq = 0
+const openSheets = (): number[] => history.state?.sheets ?? []
 export function useSheet<T>() {
   const [sheet, setSheet] = useState<T | null>(null)
+  const [key] = useState(() => ++sheetSeq)          // each sheet has its own history entry, so Back closes only the top one
   useEffect(() => {
-    const onPop = () => setSheet(null)
+    const onPop = () => { if (!openSheets().includes(key)) setSheet(null) }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [])
+  }, [key])
   const open = useCallback((v: T) => {
-    if (sheet === null) history.pushState({ sheet: true }, '')
+    if (!openSheets().includes(key)) history.pushState({ sheets: [...openSheets(), key] }, '')
     setSheet(v)
-  }, [sheet])
+  }, [key])
   const close = useCallback(() => {
-    if (history.state?.sheet) history.back(); else setSheet(null)
-  }, [])
+    const st = openSheets()
+    if (st[st.length - 1] === key) history.back(); else setSheet(null)
+  }, [key])
   return { sheet, open, close }
 }
 

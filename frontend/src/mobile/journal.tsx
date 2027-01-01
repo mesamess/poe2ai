@@ -1,0 +1,93 @@
+/** Phone Journal: the same trades and figures as the desktop Journal, as cards. Logging uses the shared trade
+ *  dialog, shown full screen. On the hosted page trades live in this browser (localJournal.ts). */
+import { api, lastRepeatable, repeatOf, type CurrencyMap, type Json, type TradeDraft } from '../api'
+import { compact, fmt, goldText, minutes, pct } from '../format'
+import { useData } from '../useData'
+import { STATIC } from '../staticApi'
+import { ErrorBox, Icon, Loading } from '../components/ui'
+import { BrowserStorageNote, LiveTimer, ProfitChart, exportLocalJournal } from '../pages/Journal'
+import { RouteChain, Section, Stat } from './parts'
+
+const when = (iso?: string | null) => iso ? new Date(iso).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
+const signed = (x: number, d = 1) => `${x >= 0 ? '+' : ''}${fmt(x, d)}`
+
+export function MJournal({ rev, logTrade }: { rev: number; logTrade: (d: TradeDraft) => void }) {
+  const trades = useData<Json>('/api/trades', 60000, [rev])
+  const s = trades.data?.summary
+  const items: Json[] = trades.data?.items ?? []
+  const cur: CurrencyMap = trades.data?.currencies ?? {}
+  const finished = items.filter(t => t.status === 'closed' && t.profit_div != null)
+  const avg = finished.length ? finished.reduce((a, t) => a + t.profit_div, 0) / finished.length : null
+  const startOfDay = new Date().setHours(0, 0, 0, 0)
+  const today = finished.filter(t => Date.parse(t.finished_at ?? t.created_at) >= startOfDay).reduce((a, t) => a + t.profit_div, 0)
+  const lastRep = lastRepeatable(items)
+  const div = <Icon cur={cur} id="divine" size={18} />
+
+  const remove = async (t: Json) => {
+    if (!confirm(t.status === 'draft' ? 'Discard this draft?' : 'Delete this trade from the journal?')) return
+    await api.del(`/api/trades/${t.id}`); trades.reload()
+  }
+
+  return (
+    <>
+      <div className="m-journal-actions">
+        <button className="m-btn primary" onClick={() => logTrade({ cur })}>+ Log a trade</button>
+        {lastRep && <button className="m-btn" onClick={() => logTrade({ repeat: repeatOf(lastRep)!, cur })}>↻ Repeat last</button>}
+      </div>
+      <ErrorBox error={trades.error} />
+      {!trades.data ? <Loading /> : (
+        <>
+          <div className="m-grid2">
+            <Stat label="Realized profit" tone={(s?.realized_profit_div ?? 0) >= 0 ? 'good' : 'bad'}
+              value={<span className="amt">{fmt(Math.round(s?.realized_profit_div ?? 0), 0)}{div}</span>}
+              sub={<>today <b className={today >= 0 ? 'good' : 'bad'}>{signed(today)}</b></>} />
+            <Stat label="Finished trades" value={s?.n ?? 0}
+              sub={avg != null ? <>avg <b className={avg >= 0 ? 'good' : 'bad'}>{signed(avg)}</b> / trade</> : [s?.open ? `${s.open} in progress` : ''].join('')} />
+            <Stat label="Gold spent" value={s?.has_gold_fees === false ? '—' : compact(s?.gold_spent ?? 0)} sub="from the CX fee list" />
+            <Stat label="Actual vs expected" value={pct(s?.avg_vs_expected, 1)} sub="vs the model at your size" />
+          </div>
+          {finished.length > 0 && <div className="m-card m-journal-chart"><ProfitChart items={items} /></div>}
+
+          <Section title={`Trades${s?.open ? ` · ${s.open} in progress` : ''}`}>
+            {items.length === 0 && <div className="m-card m-note">No trades yet. Tap <b>+ Log a trade</b>, or the button on a trade's details.</div>}
+            {items.map(t => <TradeCard key={t.id} t={t} cur={cur} onLog={logTrade} onDelete={() => remove(t)} />)}
+          </Section>
+
+          {STATIC ? <BrowserStorageNote onImported={trades.reload} />
+            : <button className="m-link" onClick={exportLocalJournal}>Export journal backup</button>}
+        </>
+      )}
+    </>
+  )
+}
+
+function TradeCard({ t, cur, onLog, onDelete }: { t: Json; cur: CurrencyMap; onLog: (d: TradeDraft) => void; onDelete: () => void }) {
+  const route: string[] = t.legs?.length ? [...t.legs.map((l: Json) => l.give_currency), t.legs[t.legs.length - 1].get_currency] : (t.route ?? [t.currency])
+  const rep = t.status !== 'draft' ? repeatOf(t) : null
+  return (
+    <div className={`m-card m-trade ${t.status}`}>
+      <div className="m-trade-top">
+        <span className="muted">{when(t.finished_at ?? t.started_at ?? t.created_at)}</span>
+        {t.status === 'open' && <span className="badge open">in progress</span>}
+        {t.status === 'draft' && <span className="badge draft">draft</span>}
+        <span className="m-trade-time">{t.status === 'open' && t.started_at ? <LiveTimer since={t.started_at} /> : t.duration_minutes ? minutes(t.duration_minutes) : ''}</span>
+      </div>
+      <RouteChain cur={cur} route={route} />
+      <div className="m-trade-nums">
+        <div><span>In</span><b>{t.amount_in != null ? fmt(t.amount_in, 0) : '—'}</b></div>
+        <div><span>Out</span><b>{t.amount_out != null ? fmt(t.amount_out, 0) : '—'}</b></div>
+        <div><span>Profit</span><b className={t.profit != null ? (t.profit >= 0 ? 'good' : 'bad') : ''}>
+          {t.profit != null ? <span className="amt">{signed(t.profit, 2)}<Icon cur={cur} id={t.currency} size={16} /></span> : '—'}</b>
+          {t.roi != null && <small>{pct(t.roi, 1)}</small>}</div>
+        <div><span>Gold</span><b>{t.gold ? goldText(t.gold, t.gold_unknown_legs).replace(' gold', '') : '—'}</b></div>
+      </div>
+      {t.notes && <div className="m-note">{t.notes}</div>}
+      <div className="m-trade-actions">
+        <button onClick={() => onLog({ trade: t, cur })}>{t.status === 'open' ? 'Finish' : t.status === 'draft' ? 'Continue' : 'Edit'}</button>
+        {t.status === 'open' && <button onClick={() => onLog({ trade: t, cur, edit: true })}>Edit</button>}
+        {rep && <button onClick={() => onLog({ repeat: rep, cur })}>Repeat</button>}
+        <button className="bad" onClick={onDelete}>{t.status === 'draft' ? 'Discard' : 'Delete'}</button>
+      </div>
+    </div>
+  )
+}
