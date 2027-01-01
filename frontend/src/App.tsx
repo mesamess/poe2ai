@@ -104,7 +104,7 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
 function Brand({ onClick }: { onClick: () => void }) {
   const [full, setFull] = useState(false)
   return (
-    <a className={`brand${full ? ' full' : ''}`} href="#Overview" title="Go to Overview"
+    <a className={`brand${full ? ' full' : ''}`} href="#Overview" aria-label="PoE2 Arbitrage Intelligence: go to Overview"
       onMouseEnter={() => setFull(true)} onMouseLeave={() => setFull(false)} onBlur={() => setFull(false)}
       onClick={e => { e.preventDefault(); setFull(true); onClick() }}>
       {/* both forms sit in one grid cell: the long one keeps the width, so the tabs never jump */}
