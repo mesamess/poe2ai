@@ -11,6 +11,10 @@ need, what will it likely return, and how sure are we?*
 > completed trades. Profits are estimates after a spread/impact/rounding model, never guaranteed fills. See
 > [docs/RESEARCH.md](docs/RESEARCH.md).
 
+**Hosted read-only dashboard:** https://mesamess.github.io/poe2ai/ refreshes hourly via GitHub Actions
+(Overview, Opportunities, Market, Analytics). The trade journal, route planner, game-log watcher and on-demand scans only
+exist in the local app.
+
 ## Quick start
 
 ```bash
@@ -27,9 +31,19 @@ Other commands (run with `.venv/bin/python -m arbitrage …`):
 | `scan [--force] [--top N]` | one scan, prints the ranked opportunities |
 | `route chaos divine 500` | best conversion routes for an amount |
 | `backfill --hours 168 --top 40` | import hourly price history from poe2scout for charts/analytics |
+| `export --out site/data [--no-scan]` | scan if a new snapshot exists, then write the static JSON the hosted page reads |
 
 Tests: `.venv/bin/python -m pytest`. API docs: `http://127.0.0.1:8000/docs`.
 Frontend dev with hot reload: `cd frontend && npm run dev` (proxies `/api` to :8000).
+
+### How the hosted page works
+
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) runs at :17 and :47 every hour. It restores the SQLite history
+from the Actions cache, runs `export` (with [`deploy/ci-config.yaml`](deploy/ci-config.yaml): 7-day retention, no game
+log), builds the frontend with `npm run build:static` (static mode reads `data/*.json` instead of the API and does the
+filtering in the browser, see `frontend/src/staticApi.ts`), and deploys to GitHub Pages. If the cache is ever evicted,
+history starts over, so "seen in N snapshots" and confidence dip for a few hours. GitHub can start scheduled runs 5–30
+minutes late.
 
 ## Configuration
 

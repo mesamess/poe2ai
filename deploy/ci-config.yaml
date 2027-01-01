@@ -1,0 +1,8 @@
+# Settings for the hourly GitHub Actions export (ARB_CONFIG=deploy/ci-config.yaml).
+# The SQLite history lives in the Actions cache between runs, so keep it small.
+league: auto
+log_file: null
+scanner:
+  history_retention_days: 7
+game_log:
+  enabled: false

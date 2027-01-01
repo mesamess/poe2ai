@@ -1,3 +1,4 @@
+import { LOCAL_ONLY, STATIC, staticGet } from './staticApi'
 export type CurrencyMeta = { name: string; icon?: string | null; category?: string }
 export type CurrencyMap = Record<string, CurrencyMeta>
 
@@ -35,7 +36,14 @@ async function req<T>(url: string, init?: RequestInit): Promise<T> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Json = any
 
-export const api = {
+const readOnly = () => Promise.reject(new Error(LOCAL_ONLY))
+
+export const api = STATIC ? {
+  get: <T = Json>(url: string) => staticGet(url) as Promise<T>,
+  post: <T = Json>(_url: string, _body?: unknown): Promise<T> => readOnly(),
+  put: <T = Json>(_url: string, _body?: unknown): Promise<T> => readOnly(),
+  del: <T = Json>(_url: string): Promise<T> => readOnly(),
+} : {
   get: <T = Json>(url: string) => req<T>(url),
   post: <T = Json>(url: string, body?: unknown) =>
     req<T>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }),

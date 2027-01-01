@@ -278,7 +278,7 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
         return _clean({"items": rows, "categories": cats, "ex_per_div": st.ex_per_div, "epoch": st.epoch})
 
     @app.get("/api/market/currency/{cid}")
-    async def market_currency(cid: str, backfill: bool = True) -> dict[str, Any]:
+    async def market_currency(cid: str, backfill: bool = True, ninja: bool = True) -> dict[str, Any]:
         st = state_or_404()
         if cid not in st.consensus.values:
             raise HTTPException(404, "Unknown currency")
@@ -293,7 +293,7 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
         own = repo.valuation_series(st.league, [cid], "consensus").get(cid, [])
         ninja_daily: list[dict[str, Any]] = []
         try:
-            for pr in await scanner.ninja.pair_details(st.league, cid):
+            for pr in (await scanner.ninja.pair_details(st.league, cid) if ninja else []):
                 ninja_daily.append({"vs": pr.to, "rate": pr.rate, "volume": pr.volume, "history": pr.history})
         except Exception as exc:
             log.debug("ninja details %s: %s", cid, exc)

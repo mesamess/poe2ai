@@ -3,6 +3,8 @@ import { api, type CurrencyMap, type Json, type TradeDraft } from './api'
 import { hm } from './format'
 import { useData } from './useData'
 import { TradeDialog } from './components/TradeDialog'
+import { STATIC, staticFile } from './staticApi'
+import { ago } from './format'
 import { Analytics } from './pages/Analytics'
 import { Journal } from './pages/Journal'
 import { Market } from './pages/Market'
@@ -10,8 +12,10 @@ import { Opportunities, OpportunityDetail } from './pages/Opportunities'
 import { Overview } from './pages/Overview'
 import { RoutePlanner } from './pages/RoutePlanner'
 
-const TABS = ['Overview', 'Opportunities', 'Market', 'Analytics', 'Route planner', 'Journal'] as const
-type Tab = (typeof TABS)[number]
+const ALL_TABS = ['Overview', 'Opportunities', 'Market', 'Analytics', 'Route planner', 'Journal'] as const
+type Tab = (typeof ALL_TABS)[number]
+// the hosted page is read-only: no route planner (server-side maths) and no journal (your own trades)
+const TABS: readonly Tab[] = STATIC ? ['Overview', 'Opportunities', 'Market', 'Analytics'] : ALL_TABS
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(() => (TABS.find(t => t === decodeURIComponent(location.hash.slice(1))) ?? 'Overview'))
@@ -22,7 +26,9 @@ export default function App() {
   const epoch: number | undefined = status.data?.snapshot?.epoch
   const [draft, setDraft] = useState<TradeDraft | null>(null)
   const [journalRev, setJournalRev] = useState(0)
-  const game = useData<Json>('/api/game/status', 30000, [journalRev])
+  const game = useData<Json>(STATIC ? null : '/api/game/status', 30000, [journalRev])
+  const [meta, setMeta] = useState<Json>(null)
+  useEffect(() => { if (STATIC) staticFile('meta.json').then(setMeta).catch(() => {}) }, [epoch])
   const [dismissedFill, setDismissedFill] = useState(() => localStorage.getItem('dismissedFill') ?? '')
   const fillAt: string | null = game.data?.unlinked_fill_at ?? null
   const showFill = fillAt && fillAt !== dismissedFill && Date.now() - Date.parse(fillAt) < 90 * 60000
@@ -58,11 +64,15 @@ export default function App() {
             {s?.league ?? '…'} · data {hm(s?.snapshot?.window_start)}–{hm(s?.snapshot?.snapshot_time)}
             {s?.scanner?.next_snapshot_expected_at ? ` · next ≈ ${hm(s.scanner.next_snapshot_expected_at)}` : ''}
             {s?.scanner?.running ? ' · scanning…' : ''}</span>
-          <button onClick={scanNow} disabled={s?.scanner?.running}>Scan now</button>
+          {!STATIC && <button onClick={scanNow} disabled={s?.scanner?.running}>Scan now</button>}
         </div>
       </header>
       {(scanMsg || s?.scanner?.last_error || status.error) && (
         <div className="banner">{status.error ? `Backend unreachable: ${status.error}` : s?.scanner?.last_error ? `Last scan error: ${s.scanner.last_error}` : scanMsg}</div>
+      )}
+      {STATIC && (
+        <div className="banner">Read-only copy, refreshed hourly by GitHub Actions{meta ? ` (last update ${ago(new Date(meta.generated_at * 1000).toISOString())})` : ''}.
+          The trade journal, route planner and live scans need the local app: see the <a href="https://github.com/mesamess/poe2ai#quick-start">README</a>.</div>
       )}
       {showFill && (
         <div className="banner fill">

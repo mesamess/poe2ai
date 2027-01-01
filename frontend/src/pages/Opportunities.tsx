@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { CurrencyMap, Json, Leg, Opportunity, TradeDraft } from '../api'
 import { FLAG_HELP, ago, fmt, fmtSig, minutes, name, pct } from '../format'
 import { useData, useEscape } from '../useData'
+import { STATIC } from '../staticApi'
 import { Plot } from '../components/Plot'
 import { Table, type Column } from '../components/Table'
 import { Bar, Card, CurName, ErrorBox, Flag, Kpi, Loading, RouteView, StatusBadge, TierBadge, confTone } from '../components/ui'
@@ -28,8 +29,8 @@ export function Opportunities({ epoch, openOpp, logTrade }: { epoch?: number; op
   const cur: CurrencyMap = data?.currencies ?? {}
 
   const columns: Column<Opportunity>[] = useMemo(() => [
-    { key: 'log', label: '', title: 'Log a trade you made on this route',
-      render: o => <button className="plus" title="Log a trade on this route" onClick={e => { e.stopPropagation(); logTrade({ oppKey: o.key, cur }) }}>+</button> },
+    ...(STATIC ? [] : [{ key: 'log', label: '', title: 'Log a trade you made on this route',
+      render: o => <button className="plus" title="Log a trade on this route" onClick={e => { e.stopPropagation(); logTrade({ oppKey: o.key, cur }) }}>+</button> } as Column<Opportunity>]),
     { key: 'route', label: 'Trading route', render: o => <RouteView cur={cur} route={o.route} />, value: o => o.key },
     { key: 'start', label: 'Start / end', render: o => <CurName cur={cur} id={o.start} />, value: o => o.start },
     { key: 'invest', label: 'Investment', align: 'right', value: o => o.invested_div,
@@ -124,7 +125,7 @@ export function OpportunityDetail({ oppKey, onClose, logTrade }: { oppKey: strin
     <div className="drawer-back" onClick={onClose}>
       <aside className="drawer" onClick={e => e.stopPropagation()}>
         <header className="drawer-h"><h2>Opportunity details</h2>
-          <div className="row gap">{o && <button className="primary" onClick={() => logTrade({ opp: o, oppKey: o.key, cur })}>+ Log a trade on this route</button>}
+          <div className="row gap">{o && !STATIC && <button className="primary" onClick={() => logTrade({ opp: o, oppKey: o.key, cur })}>+ Log a trade on this route</button>}
             <button onClick={onClose}>✕</button></div></header>
         <ErrorBox error={error} />
         {!o ? <Loading /> : (

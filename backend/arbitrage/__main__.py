@@ -4,6 +4,7 @@
   python -m arbitrage scan [--force]     # one scan, print the best opportunities
   python -m arbitrage route chaos divine 500
   python -m arbitrage backfill [--hours 168] [--top 40]
+  python -m arbitrage export --out site/data   # static JSON for the GitHub Pages dashboard
 """
 from __future__ import annotations
 
@@ -83,6 +84,10 @@ def main(argv: list[str] | None = None) -> int:
     bf = sub.add_parser("backfill")
     bf.add_argument("--hours", type=int, default=168)
     bf.add_argument("--top", type=int, default=40)
+    ex = sub.add_parser("export")
+    ex.add_argument("--out", required=True)
+    ex.add_argument("--currency-details", type=int, default=80)
+    ex.add_argument("--no-scan", action="store_true", help="export the stored state without fetching")
     a = p.parse_args(argv)
 
     if a.cmd == "serve":
@@ -98,6 +103,10 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(_route(a.frm, a.to, a.amount))
     if a.cmd == "backfill":
         return asyncio.run(_backfill(a.hours, a.top))
+    if a.cmd == "export":
+        from .export import export_static
+        print(json.dumps(export_static(a.out, a.currency_details, scan=not a.no_scan), indent=2))
+        return 0
     return 2
 
 

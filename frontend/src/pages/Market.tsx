@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { api, type CurrencyMap, type Json } from '../api'
 import { compact, fmt, fmtSig, name, pct, signedPct } from '../format'
 import { useData, useEscape } from '../useData'
+import { STATIC } from '../staticApi'
 import { Plot } from '../components/Plot'
 import { Table, type Column } from '../components/Table'
 import { Card, CurName, ErrorBox, Kpi, Loading } from '../components/ui'
@@ -21,8 +22,8 @@ export function Market({ epoch }: { epoch?: number }) {
   const cur: CurrencyMap = useMemo(() => Object.fromEntries((data?.items ?? []).map((r: Row) => [r.id, { name: r.name, icon: r.icon }])), [data])
 
   const columns: Column<Row>[] = [
-    { key: 'w', label: '★', value: r => (r.watched ? 1 : 0), render: r => (
-      <span className={`star ${r.watched ? 'on' : ''}`} onClick={async e => { e.stopPropagation(); await (r.watched ? api.del(`/api/watchlist/${r.id}`) : api.post('/api/watchlist', { currency_id: r.id })); reload() }}>★</span>) },
+    ...(STATIC ? [] : [{ key: 'w', label: '★', value: r => (r.watched ? 1 : 0), render: r => (
+      <span className={`star ${r.watched ? 'on' : ''}`} onClick={async e => { e.stopPropagation(); await (r.watched ? api.del(`/api/watchlist/${r.id}`) : api.post('/api/watchlist', { currency_id: r.id })); reload() }}>★</span>) } as Column<Row>]),
     { key: 'name', label: 'Currency', value: r => r.name, render: r => <CurName cur={cur} id={r.id} /> },
     { key: 'cat', label: 'Category', value: r => r.category, render: r => <span className="muted">{r.category}</span> },
     { key: 'val', label: `Value (${unit})`, align: 'right', value: r => r.value_ex, render: r => fmtSig(unit === 'div' ? r.value_div : r.value_ex, 4) },
