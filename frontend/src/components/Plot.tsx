@@ -11,7 +11,7 @@ const BASE_LAYOUT = {
   hovermode: 'x unified',
 }
 
-export function Plot({ data, layout, height = 300 }: { data: unknown[]; layout?: Record<string, unknown>; height?: number }) {
+export function Plot({ data, layout, height = 300, config }: { data: unknown[]; layout?: Record<string, unknown>; height?: number; config?: Record<string, unknown> }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -19,8 +19,8 @@ export function Plot({ data, layout, height = 300 }: { data: unknown[]; layout?:
     const l = { ...BASE_LAYOUT, ...layout, height,
       xaxis: { ...BASE_LAYOUT.xaxis, ...(layout?.xaxis as object) },
       yaxis: { ...BASE_LAYOUT.yaxis, ...(layout?.yaxis as object) } }
-    Plotly.react(el, data, l, { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d'] })
-  }, [data, layout, height])
+    Plotly.react(el, data, l, { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d'], ...config })
+  }, [data, layout, height, config])
   useEffect(() => () => { if (ref.current) Plotly.purge(ref.current) }, [])
   return <div ref={ref} style={{ width: '100%', minHeight: height }} />
 }

@@ -95,3 +95,4 @@ code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
 .trade-steps { width: 100%; }
 .trade-steps .curname span { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .trade-steps th, .trade-steps td { padding-left: 5px; padding-right: 5px; }
+.mobile-switch { text-align: center; padding: 14px 0 0; font-size: 15px; }

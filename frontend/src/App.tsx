@@ -17,7 +17,7 @@ type Tab = (typeof ALL_TABS)[number]
 // the hosted page is read-only: no route planner (server-side maths) and no journal (your own trades)
 const TABS: readonly Tab[] = STATIC ? ['Overview', 'Opportunities', 'Market', 'Analytics'] : ALL_TABS
 
-export default function App() {
+export default function App({ onMobile }: { onMobile?: () => void } = {}) {
   const [tab, setTab] = useState<Tab>(() => (TABS.find(t => t === decodeURIComponent(location.hash.slice(1))) ?? 'Overview'))
   const [opp, setOpp] = useState<string | null>(null)
   const [scanMsg, setScanMsg] = useState<string | null>(null)
@@ -94,6 +94,7 @@ export default function App() {
       </main>
       {opp && <OpportunityDetail oppKey={opp} onClose={() => setOpp(null)} logTrade={d => { setOpp(null); setDraft(d) }} />}
       {draft && <TradeDialog draft={draft} currencies={currencies} onClose={() => setDraft(null)} onSaved={() => setJournalRev(r => r + 1)} />}
+      {onMobile && <div className="mobile-switch"><button className="link" onClick={onMobile}>Switch to mobile view</button></div>}
       <footer className="muted small">Indicative estimates from public Currency Exchange digests (poe2scout · poe.ninja · poe2db). Not financial advice; fills are never guaranteed.</footer>
     </div>
   )

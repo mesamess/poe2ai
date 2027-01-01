@@ -1,0 +1,69 @@
+/** Separate phone layout: compact header, one column of cards, bottom tab bar, full-screen detail sheets. */
+import { useEffect, useState } from 'react'
+import type { Json } from '../api'
+import { ago, fmt, hm } from '../format'
+import { useData } from '../useData'
+import { STATIC, staticFile } from '../staticApi'
+import { MCurrencySheet, MHome, MMarket, MOppSheet, MOpps, MStats } from './pages'
+import { useSheet } from './parts'
+import './mobile.css'
+
+type MTab = 'home' | 'opps' | 'market' | 'stats'
+const TABS: { id: MTab; label: string; icon: string }[] = [
+  { id: 'home', label: 'Home', icon: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z' },
+  { id: 'opps', label: 'Trades', icon: 'M4 7h13l-3-3M20 17H7l3 3' },
+  { id: 'market', label: 'Market', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
+  { id: 'stats', label: 'Stats', icon: 'M3 17l6-6 4 4 8-8M15 7h6v6' },
+]
+const TAB_KEY = 'mobileTab'
+
+export function MobileApp({ onDesktop }: { onDesktop: () => void }) {
+  const [tab, setTabState] = useState<MTab>(() => (sessionStorage.getItem(TAB_KEY) as MTab) || 'home')
+  const setTab = (t: MTab) => { setTabState(t); sessionStorage.setItem(TAB_KEY, t); window.scrollTo(0, 0) }
+  const status = useData<Json>('/api/status', 60000)
+  const s = status.data
+  const epoch: number | undefined = s?.snapshot?.epoch
+  const opp = useSheet<string>()
+  const cur = useSheet<string>()
+  const [meta, setMeta] = useState<Json>(null)
+  useEffect(() => {
+    if (STATIC) staticFile('meta.json').then(setMeta).catch(() => {})
+  }, [epoch])
+
+  return (
+    <div className="m-app">
+      <header className="m-top">
+        <div className="m-brand">PoE2 <span>Arbitrage</span></div>
+        <div className="m-top-status">
+          <span className={`dot ${s?.snapshot?.stale ? 'bad' : 'good'}`} />
+          {s ? <>data {hm(s.snapshot?.window_start)}–{hm(s.snapshot?.snapshot_time)} · 1 div = {fmt(s.ex_per_div, 0)} ex</> : 'loading…'}
+        </div>
+      </header>
+      {status.error && <div className="m-banner bad">Can't load data: {status.error}</div>}
+      {STATIC && meta && <div className="m-banner">Read-only copy · updated {ago(new Date(meta.generated_at * 1000).toISOString())} · refreshes hourly</div>}
+
+      <main className="m-main">
+        {tab === 'home' && <MHome status={s} openOpp={opp.open} openCur={cur.open} goTo={setTab} />}
+        {tab === 'opps' && <MOpps epoch={epoch} openOpp={opp.open} />}
+        {tab === 'market' && <MMarket epoch={epoch} openCur={cur.open} />}
+        {tab === 'stats' && <MStats epoch={epoch} openCur={cur.open} />}
+        <footer className="m-foot">
+          <button className="m-link" onClick={onDesktop}>Switch to desktop view</button>
+          <p>Indicative estimates from public Currency Exchange data. Not financial advice.
+            {STATIC && <> Journal and route planner: run the app locally (<a href="https://github.com/mesamess/poe2ai#quick-start">README</a>).</>}</p>
+        </footer>
+      </main>
+
+      <nav className="m-tabs">
+        {TABS.map(t => (
+          <button key={t.id} className={t.id === tab ? 'on' : ''} onClick={() => setTab(t.id)}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={t.icon} /></svg>
+            <span>{t.label}</span>
+          </button>))}
+      </nav>
+
+      {opp.sheet && <MOppSheet oppKey={opp.sheet} onClose={opp.close} />}
+      {cur.sheet && <MCurrencySheet cid={cur.sheet} onClose={cur.close} />}
+    </div>
+  )
+}

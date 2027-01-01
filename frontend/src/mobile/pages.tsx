@@ -1,0 +1,320 @@
+/** Mobile pages: Home, Trades (opportunities), Market, Stats and the two detail sheets. */
+import { useMemo, useState } from 'react'
+import type { CurrencyMap, Json, Leg, Opportunity } from '../api'
+import { FLAG_HELP, compact, fmt, fmtSig, minutes, name, pct, signedPct } from '../format'
+import { useData } from '../useData'
+import { Plot } from '../components/Plot'
+import { Bar, ErrorBox, Icon, Loading, confTone } from '../components/ui'
+import { M_PLOT_CONFIG, OppCard, RouteChain, Section, Segmented, Sheet, Stat, Tier, mPlotLayout } from './parts'
+
+// ------------------------------------------------------------------ home
+export function MHome({ status, openOpp, openCur, goTo }: {
+  status: Json; openOpp: (k: string) => void; openCur: (c: string) => void; goTo: (t: 'opps') => void
+}) {
+  const epoch = status?.snapshot?.epoch
+  const top = useData<Json>('/api/opportunities?limit=6', 60000, [epoch])
+  const movers = useData<Json>('/api/analytics/movers', 120000, [epoch])
+  if (!status) return <Loading />
+  const best: Opportunity | null = status.best_opportunity
+  const cur: CurrencyMap = top.data?.currencies ?? {}
+  const rest = (top.data?.items ?? []).filter((o: Opportunity) => o.key !== best?.key).slice(0, 5)
+  return (
+    <>
+      {best ? (
+        <button className="m-card m-hero" onClick={() => openOpp(best.key)}>
+          <div className="m-kicker">Best trade right now</div>
+          <RouteChain cur={cur} route={best.route} />
+          <div className="m-grid2">
+            <Stat label="Invest" value={`${fmt(best.invested_units, 0)} ${name(cur, best.start)}`} sub={`≈ ${fmt(best.invested_div, 1)} div`} />
+            <Stat label="Est. net profit" value={`${fmt(best.net_profit_div, 2)} div`} sub={`${pct(best.net_roi)} ROI`} tone="good" />
+            <Stat label="Confidence" value={fmt(best.confidence, 0)} tone={confTone(best.confidence)} sub={`seen ${best.epochs_seen}h in a row`} />
+            <Stat label="Time" value={minutes(best.minutes)} sub={`${best.n_steps} trades`} />
+          </div>
+          <div className="m-meta"><Tier tier={best.tier} /><span className={`badge status-${best.status}`}>{best.status}</span>
+            <span className={`badge style-${best.execution_style}`}>{best.execution_style === 'flip' ? 'flip: post orders' : 'take orders'}</span>
+            <span className="m-more">Steps ›</span></div>
+        </button>
+      ) : <div className="m-card muted">No tradable opportunity in the latest snapshot.</div>}
+
+      <Section title="More opportunities" right={<button className="m-link" onClick={() => goTo('opps')}>All ›</button>}>
+        <ErrorBox error={top.error} />
+        {rest.map((o: Opportunity) => <OppCard key={o.key} o={o} cur={cur} onOpen={() => openOpp(o.key)} />)}
+      </Section>
+
+      <Section title="Market pulse">
+        <div className="m-grid2">
+          <Stat label="1 Divine" value={`${fmt(status.ex_per_div, 1)} ex`} />
+          <Stat label="Opportunities" value={status.counts?.opportunity_families ?? '—'} sub={`${status.counts?.high_confidence ?? 0} high-confidence`} />
+          {Object.entries(status.quote_bias_pct ?? {}).slice(0, 2).map(([k, v]) => (
+            <Stat key={k} label={`Items in ${k}`} value={signedPct(v as number)} sub="vs fair value" tone={Math.abs(v as number) > 5 ? 'warn' : ''} />))}
+        </div>
+      </Section>
+
+      {(movers.data?.items ?? []).length > 0 && (
+        <Section title="Unusual price moves">
+          <div className="m-list">{movers.data.items.slice(0, 6).map((m: Json) => (
+            <button key={m.currency_id} className="m-row" onClick={() => openCur(m.currency_id)}>
+              <span className="m-row-name"><Icon cur={movers.data.currencies} id={m.currency_id} size={22} />{name(movers.data.currencies, m.currency_id)}</span>
+              <span className={`m-row-v ${m.last_change_pct >= 0 ? 'good' : 'bad'}`}>{signedPct(m.last_change_pct)}</span>
+            </button>))}</div>
+        </Section>
+      )}
+
+      <details className="m-card m-limits">
+        <summary>Read before trading</summary>
+        <ul>{(status.limitations ?? []).map((l: string, i: number) => <li key={i}>{l}</li>)}</ul>
+      </details>
+    </>
+  )
+}
+
+// ------------------------------------------------------------- opportunities
+type SortKey = 'best' | 'net' | 'roi' | 'conf'
+const SORTS: Record<SortKey, ((o: Opportunity) => number) | null> = {
+  best: null, net: o => o.net_profit_div, roi: o => o.net_roi, conf: o => o.confidence,
+}
+
+export function MOpps({ epoch, openOpp }: { epoch?: number; openOpp: (k: string) => void }) {
+  const [start, setStart] = useState<'' | 'divine' | 'exalted' | 'chaos'>('')
+  const [tier, setTier] = useState<'' | 'high_confidence' | 'theo'>('')
+  const [sort, setSort] = useState<SortKey>('best')
+  const [minRoi, setMinRoi] = useState('')
+  const [shown, setShown] = useState(25)
+  const q = new URLSearchParams({ primary_only: 'true' })
+  if (start) q.set('start', start)
+  if (tier === 'high_confidence') q.set('tier', 'high_confidence')
+  if (tier === 'theo') q.set('include_theoretical', 'true')
+  if (minRoi) q.set('min_roi', String(Number(minRoi) / 100))
+  const { data, error, loading } = useData<Json>(`/api/opportunities?${q}`, 60000, [epoch])
+  const cur: CurrencyMap = data?.currencies ?? {}
+  const rows: Opportunity[] = useMemo(() => {
+    const items: Opportunity[] = data?.items ?? []
+    const f = SORTS[sort]
+    return f ? [...items].sort((a, b) => f(b) - f(a)) : items
+  }, [data, sort])
+  return (
+    <>
+      <div className="m-filters">
+        <Segmented value={start} onChange={setStart} options={[['', 'Any start'], ['divine', 'Divine'], ['exalted', 'Exalted'], ['chaos', 'Chaos']]} />
+        <div className="m-filter-row">
+          <select value={tier} onChange={e => setTier(e.target.value as typeof tier)}>
+            <option value="">Tradable</option><option value="high_confidence">High confidence</option><option value="theo">Incl. theoretical</option>
+          </select>
+          <select value={sort} onChange={e => setSort(e.target.value as SortKey)}>
+            <option value="best">Best</option><option value="net">Profit</option><option value="roi">ROI</option><option value="conf">Conf.</option>
+          </select>
+          <select value={minRoi} onChange={e => setMinRoi(e.target.value)}>
+            <option value="">Any ROI</option><option value="5">ROI ≥ 5%</option><option value="10">ROI ≥ 10%</option><option value="20">ROI ≥ 20%</option>
+          </select>
+        </div>
+      </div>
+      <div className="m-count">{data ? `${data.total} opportunities · one route per mispricing` : ''}{loading ? ' · updating…' : ''}</div>
+      <ErrorBox error={error} />
+      {!data ? <Loading /> : rows.slice(0, shown).map(o => <OppCard key={o.key} o={o} cur={cur} onOpen={() => openOpp(o.key)} />)}
+      {data && rows.length === 0 && <div className="m-card muted">Nothing matches these filters.</div>}
+      {rows.length > shown && <button className="m-showmore" onClick={() => setShown(s => s + 25)}>Show more ({rows.length - shown})</button>}
+    </>
+  )
+}
+
+const COMPONENT_LABEL: Record<string, string> = {
+  freshness: 'Freshness', liquidity: 'Liquidity', trade_count: 'Trade count', stability: 'Stability',
+  cross_source: 'Cross-source', persistence: 'Persistence', legs: 'Few steps', plausibility: 'Plausibility',
+}
+
+function StepCard({ l, i, cur }: { l: Leg; i: number; cur: CurrencyMap }) {
+  return (
+    <div className="m-step">
+      <div className="m-step-n">{i + 1}</div>
+      <div className="m-step-body">
+        <div className="m-step-line"><span className="muted">Give</span><b>{fmt(l.q_spent, 0)}</b><span className="m-step-cur"><Icon cur={cur} id={l.frm} size={20} />{name(cur, l.frm)}</span></div>
+        <div className="m-step-line"><span className="muted">Get</span><b>{fmt(l.q_out, 0)}</b><span className="m-step-cur"><Icon cur={cur} id={l.to} size={20} />{name(cur, l.to)}</span></div>
+        <div className="m-step-meta">rate {fmtSig(l.r_eff, 5)} (market {fmtSig(l.vwap, 5)}) · spread {pct(l.half_spread, 1)} · impact {pct(l.impact, 1)} · ~{minutes(l.minutes)}
+          {l.change > 0 && <> · keep {fmt(l.change, 0)} {name(cur, l.frm)}</>}</div>
+      </div>
+    </div>
+  )
+}
+
+export function MOppSheet({ oppKey, onClose }: { oppKey: string; onClose: () => void }) {
+  const { data, error } = useData<Json>(`/api/opportunities/detail?key=${encodeURIComponent(oppKey)}`)
+  const o: Opportunity | undefined = data?.opportunity
+  const cur: CurrencyMap = data?.currencies ?? {}
+  const exPerDiv: number = data?.ex_per_div ?? 1
+  const startName = o ? name(cur, o.start) : ''
+  return (
+    <Sheet title="Trade details" onClose={onClose}>
+      <ErrorBox error={error} />
+      {!o ? <Loading /> : (
+        <>
+          <div className="m-card">
+            <RouteChain cur={cur} route={o.route} />
+            <div className="m-meta"><Tier tier={o.tier} /><span className={`badge status-${o.status}`}>{o.status}</span>
+              <span className={`badge style-${o.execution_style}`}>{o.execution_style === 'flip' ? 'flip: post orders & wait' : 'take existing orders'}</span></div>
+            <div className="m-grid2">
+              <Stat label="Invest" value={`${fmt(o.invested_units, 0)} ${startName}`} sub={`≈ ${fmt(o.invested_div, 2)} div`} />
+              <Stat label="Get back" value={`${fmt(o.expected_return_units, 1)} ${startName}`} sub="incl. change kept" />
+              <Stat label="Net profit" value={`${fmt(o.net_profit_div, 2)} div`} sub={`${pct(o.net_roi, 1)} ROI`} tone={o.net_profit_div > 0 ? 'good' : 'bad'} />
+              <Stat label="Confidence" value={fmt(o.confidence, 0)} tone={confTone(o.confidence)} sub={`${minutes(o.minutes)} · ${o.n_steps} trades`} />
+            </div>
+          </div>
+
+          <Section title="Steps (at the best size)">
+            {(o.legs ?? []).map((l, i) => <StepCard key={i} l={l} i={i} cur={cur} />)}
+          </Section>
+
+          {o.flags.length > 0 && (
+            <Section title="Warnings">
+              <div className="m-card"><ul className="m-flags">{o.flags.map(f => <li key={f}><b>{f}</b> {FLAG_HELP[f] ?? ''}</li>)}</ul></div>
+            </Section>
+          )}
+
+          <Section title="Profit calculation">
+            <div className="m-card m-kv">
+              <div><span>Edge at market rates</span><b>{pct(o.theoretical_edge, 1)}</b></div>
+              <div><span>After estimated spreads</span><b>{pct(o.cost_adjusted_edge, 1)}</b></div>
+              <div><span>Gross profit</span><b>{fmt(o.gross_profit_div, 2)} div</b></div>
+              <div><span>Costs (spread, impact, rounding)</span><b>−{fmt(o.gross_profit_div - o.net_profit_div, 2)} div</b></div>
+              <div className="total"><span>Net profit</span><b>{fmt(o.net_profit_div, 2)} div</b></div>
+              <div><span>At {fmt(o.target_units, 0)} {startName}</span><b>{fmt(o.target_net_profit_div, 2)} div · {pct(o.target_net_roi, 1)}</b></div>
+              <div><span>Profitable up to</span><b>{fmt(o.max_profitable_units, 0)} {startName}</b></div>
+            </div>
+          </Section>
+
+          {(o.curve?.length ?? 0) > 1 && (
+            <Section title="Profit vs. investment">
+              <div className="m-card m-plot">
+                <Plot height={200} config={M_PLOT_CONFIG} layout={mPlotLayout({ xaxis: { type: 'log', fixedrange: true, title: { text: 'invest (div)' } }, hovermode: 'x' })}
+                  data={[{ x: o.curve!.map(p => p[0] * (o.invested_ex / o.invested_units) / exPerDiv), y: o.curve!.map(p => p[1] / exPerDiv),
+                    type: 'scatter', mode: 'lines+markers', line: { color: '#3fb950' }, name: 'net div' }]} />
+              </div>
+            </Section>
+          )}
+
+          <Section title="Why this confidence">
+            <div className="m-card">{Object.entries(o.components).map(([k, v]) => (
+              <div key={k} className="m-comp"><span>{COMPONENT_LABEL[k] ?? k}</span><Bar value={v * 100} tone={v >= 0.65 ? 'good' : v >= 0.4 ? 'warn' : 'bad'} /><b>{fmt(v * 100, 0)}</b></div>))}
+            </div>
+          </Section>
+          {data.variants.length > 0 && <p className="m-note">{data.variants.length} other route(s) exploit the same mispricing.</p>}
+          <p className="m-note">Estimates from hourly averages of completed trades, not live order books. Fills are never guaranteed.</p>
+        </>
+      )}
+    </Sheet>
+  )
+}
+
+// ------------------------------------------------------------------ market
+type MSort = 'vol' | 'val' | 'chg'
+export function MMarket({ epoch, openCur }: { epoch?: number; openCur: (c: string) => void }) {
+  const { data, error } = useData<Json>('/api/market/currencies?min_volume_ex=500', 120000, [epoch])
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState<MSort>('vol')
+  const [shown, setShown] = useState(50)
+  const rows: Json[] = useMemo(() => {
+    const s = search.trim().toLowerCase()
+    const items: Json[] = (data?.items ?? []).filter((r: Json) => !s || r.name.toLowerCase().includes(s))
+    const key = { vol: (r: Json) => r.volume_ex, val: (r: Json) => r.value_ex, chg: (r: Json) => Math.abs(r.change_24h ?? 0) }[sort]
+    return [...items].sort((a, b) => key(b) - key(a))
+  }, [data, search, sort])
+  const cur: CurrencyMap = useMemo(() => Object.fromEntries((data?.items ?? []).map((r: Json) => [r.id, { name: r.name, icon: r.icon }])), [data])
+  return (
+    <>
+      <div className="m-filters">
+        <input className="m-search" type="search" placeholder="Search currency…" value={search} onChange={e => { setSearch(e.target.value); setShown(50) }} />
+        <Segmented value={sort} onChange={setSort} options={[['vol', 'Traded'], ['val', 'Value'], ['chg', '24h move']]} />
+      </div>
+      <ErrorBox error={error} />
+      {!data ? <Loading /> : (
+        <div className="m-list">{rows.slice(0, shown).map(r => (
+          <button key={r.id} className="m-row" onClick={() => openCur(r.id)}>
+            <span className="m-row-name"><Icon cur={cur} id={r.id} size={24} /><span>{r.name}<small>{compact(r.volume_ex)} ex/h</small></span></span>
+            <span className="m-row-right"><b>{fmtSig(r.value_div, 3)} div</b>
+              <small className={r.change_24h == null ? 'muted' : r.change_24h >= 0 ? 'good' : 'bad'}>{r.change_24h == null ? '—' : `${signedPct(r.change_24h)} 24h`}</small></span>
+          </button>))}
+        </div>
+      )}
+      {rows.length > shown && <button className="m-showmore" onClick={() => setShown(s => s + 50)}>Show more ({rows.length - shown})</button>}
+    </>
+  )
+}
+
+export function MCurrencySheet({ cid, onClose }: { cid: string; onClose: () => void }) {
+  const { data, error } = useData<Json>(`/api/market/currency/${encodeURIComponent(cid)}`)
+  const cur: CurrencyMap = data?.currencies ?? {}
+  const s = data?.stats
+  return (
+    <Sheet title={data ? <span className="m-row-name"><Icon cur={cur} id={cid} size={22} />{data.name}</span> : 'Currency'} onClose={onClose}>
+      <ErrorBox error={error} />
+      {!data ? (!error && <Loading />) : (
+        <>
+          <div className="m-card m-grid2">
+            <Stat label="Value" value={`${fmtSig(data.value_div, 4)} div`} sub={`${fmtSig(data.value_ex, 5)} ex`} />
+            <Stat label="Traded / hour" value={`${compact(data.volume_ex)} ex`} />
+            <Stat label="Change (chart)" value={signedPct(s?.change_pct)} tone={(s?.change_pct ?? 0) >= 0 ? 'good' : 'bad'} />
+            <Stat label="Daily volatility" value={pct(s?.volatility_daily)} />
+          </div>
+          {data.history.scout_hourly.length + data.history.consensus.length > 1 && (
+            <Section title="Price (Exalted)">
+              <div className="m-card m-plot">
+                <Plot height={220} config={M_PLOT_CONFIG} layout={mPlotLayout({ hovermode: 'x' })} data={[
+                  { x: data.history.scout_hourly.map((p: Json) => p.t), y: data.history.scout_hourly.map((p: Json) => p.v), type: 'scatter', mode: 'lines', line: { color: '#58a6ff' }, name: 'hourly' },
+                  { x: data.history.consensus.map((p: Json) => p.t), y: data.history.consensus.map((p: Json) => p.v), type: 'scatter', mode: 'markers', marker: { color: '#d29922', size: 6 }, name: 'consensus' },
+                ]} />
+              </div>
+            </Section>
+          )}
+          <Section title={`Sell 1 ${data.name} for…`}>
+            <div className="m-list">{[...data.pairs].sort((a: Json, b: Json) => b.residual_pct - a.residual_pct).map((p: Json) => (
+              <div key={p.counterpart} className="m-row">
+                <span className="m-row-name"><Icon cur={cur} id={p.counterpart} size={22} /><span>{name(cur, p.counterpart)}<small>{compact(p.value_ex)} ex/h</small></span></span>
+                <span className="m-row-right"><b>{fmtSig(p.rate, 5)}</b>
+                  <small className={p.residual_pct > 5 ? 'good' : p.residual_pct < -5 ? 'bad' : 'muted'}>{signedPct(p.residual_pct)} vs fair</small></span>
+              </div>))}
+            </div>
+            <p className="m-note">Green pays more than fair value (sell here), red pays less (buy here).</p>
+          </Section>
+        </>
+      )}
+    </Sheet>
+  )
+}
+
+// ------------------------------------------------------------------- stats
+export function MStats({ epoch, openCur }: { epoch?: number; openCur: (c: string) => void }) {
+  const rk = useData<Json>('/api/analytics/rankings?min_volume_ex=5000', 300000, [epoch])
+  const life = useData<Json>('/api/analytics/lifetimes', 300000, [epoch])
+  const [view, setView] = useState<'unusual' | 'volatility' | 'liquidity' | 'trend'>('unusual')
+  const cur: CurrencyMap = rk.data?.currencies ?? {}
+  const rows: Json[] = !rk.data ? [] : view === 'trend'
+    ? [...rk.data.trending_up.slice(0, 8), ...rk.data.trending_down.slice(0, 8)] : rk.data[view].slice(0, 20)
+  const value = (r: Json) => view === 'liquidity' ? `${compact(r.volume_ex)} ex/h`
+    : view === 'volatility' ? `${pct(r.volatility_daily)} /day`
+      : view === 'trend' ? `${signedPct((r.trend_long ?? 0) * 100)} /day` : signedPct(r.change_pct)
+  const tone = (r: Json) => view === 'liquidity' || view === 'volatility' ? '' : ((view === 'trend' ? r.trend_long : r.change_pct) ?? 0) >= 0 ? 'good' : 'bad'
+  return (
+    <>
+      <div className="m-filters">
+        <Segmented value={view} onChange={setView} options={[['unusual', 'Unusual'], ['volatility', 'Volatile'], ['liquidity', 'Liquid'], ['trend', 'Trending']]} />
+      </div>
+      <ErrorBox error={rk.error} />
+      {!rk.data ? <Loading /> : (
+        <div className="m-list">{rows.map((r, i) => (
+          <button key={`${r.currency_id}-${i}`} className="m-row" onClick={() => openCur(r.currency_id)}>
+            <span className="m-row-name"><Icon cur={cur} id={r.currency_id} size={22} />{name(cur, r.currency_id)}</span>
+            <span className={`m-row-v ${tone(r)}`}>{value(r)}</span>
+          </button>))}
+        </div>
+      )}
+      {life.data && life.data.groups.length > 0 && (
+        <Section title="How long opportunities last">
+          <div className="m-card m-kv">{life.data.groups.slice(0, 8).map((g: Json, i: number) => (
+            <div key={i}><span>{g.tier} · {g.n_steps} steps · {g.count} routes</span>
+              <b>{g.median_epochs_closed == null ? `${g.active} active` : `${g.median_epochs_closed} h median`}</b></div>))}
+          </div>
+          <p className="m-note">Counted in hourly snapshots. Routes that last several hours are the ones you can actually trade.</p>
+        </Section>
+      )}
+    </>
+  )
+}
