@@ -58,6 +58,7 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
       <header className="top">
         <Brand onClick={() => { setTab('Overview'); window.scrollTo(0, 0) }} />
         <nav>{TABS.map(t => <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>)}</nav>
+        <RateStrip h={s?.headline} />
         <div className="top-status">
           {s && <span className={`dot ${stale ? 'bad' : s.scanner?.last_error ? 'warn' : 'good'}`} />}
           <span className="muted" title="The Currency Exchange publishes one summary per hour, roughly 10–15 minutes after the hour ends.">
@@ -111,5 +112,25 @@ function Brand({ onClick }: { onClick: () => void }) {
       <span className="brand-short" aria-hidden={full}>PoE2 <span>AI</span></span>
       <span className="brand-long" aria-hidden={!full}>PoE2 <span>Arbitrage Intelligence</span></span>
     </a>
+  )
+}
+
+const RATE_PAIRS: [string, string][] = [['mirror', 'divine'], ['divine', 'chaos'], ['divine', 'exalted'], ['chaos', 'exalted']]
+const rateNum = (x: number) => x.toLocaleString('en-US', { maximumFractionDigits: x >= 100 ? 0 : x >= 10 ? 1 : 2 })
+
+/** Header strip of headline rates, "1 [Mirror] = n [Divine]" etc., from the latest snapshot's consensus values. */
+function RateStrip({ h }: { h?: Record<string, { value_ex: number; name: string; icon?: string | null }> }) {
+  if (!h) return null
+  const ico = (id: string) => h[id]?.icon ? <img src={h[id].icon!} alt={h[id].name} width={18} height={18} className="icon" /> : <b>{h[id]?.name}</b>
+  return (
+    <div className="rate-strip">
+      {RATE_PAIRS.filter(([a, b]) => h[a] && h[b]).map(([a, b]) => {
+        const r = h[a].value_ex / h[b].value_ex
+        return (
+          <span key={a + b} className="rate" title={`1 ${h[a].name} ≈ ${rateNum(r)} ${h[b].name} (hourly consensus value, not a guaranteed exchange rate)`}>
+            1{ico(a)}<span className="muted">=</span>{rateNum(r)}{ico(b)}
+          </span>)
+      })}
+    </div>
   )
 }

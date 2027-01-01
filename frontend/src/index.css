@@ -137,3 +137,15 @@ tr.draft-row td { opacity: .8; }
 .kpi-big .kpi-name { font-size: 20px; }
 .kpi-v:has(.kpi-big) { white-space: normal; overflow: visible; }
 .kpi-big { flex-wrap: wrap; row-gap: 0; white-space: normal; }
+/* header: headline rates "1 [icon] = n [icon]" */
+.rate-strip { display: flex; gap: 14px; align-items: center; margin-left: auto; margin-right: 14px; font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+.rate-strip .rate { display: inline-flex; align-items: center; gap: 3px; }
+.rate-strip .rate .muted { margin: 0 2px; }
+@media (max-width: 1250px) { .rate-strip { gap: 10px; font-size: 12px; } }
+.rate-strip + .top-status { margin-left: 0; }
+/* header never squeezes the tabs into a column: tabs keep one row, and the rate strip / status wrap to a
+   second header row when the window is too narrow for everything */
+.top { flex-wrap: wrap; row-gap: 6px; }
+nav { flex-wrap: nowrap; flex-shrink: 0; }
+nav button { white-space: nowrap; }
+.top-status { flex-shrink: 0; }

@@ -145,6 +145,11 @@ def create_app(ctx: AppContext | None = None, start_scanner: bool = True) -> Fas
                              "fetched_at": iso(st.snapshot_fetched_at)},
                 "ex_per_div": st.ex_per_div,
                 "chaos_ex": st.consensus.values.get("chaos"),
+                # headline rates for the header strip (consensus values in ex; the UI shows them as "1 X = n Y")
+                "headline": {cid: {"value_ex": st.consensus.values[cid], "name": st.currencies[cid].name,
+                                   "icon": st.currencies[cid].icon}
+                             for cid in ("mirror", "divine", "chaos", "exalted")
+                             if cid in st.consensus.values and cid in st.currencies},
                 "currencies_tracked": len(st.consensus.values),
                 "pairs_tracked": len(st.graph.edges) // 2,
                 "cycles_found": st.n_cycles,
