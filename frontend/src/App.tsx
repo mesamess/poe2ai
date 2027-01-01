@@ -56,7 +56,7 @@ export default function App({ onMobile }: { onMobile?: () => void } = {}) {
   return (
     <div className="app">
       <header className="top">
-        <div className="brand">PoE2 <span>Arbitrage</span> Intelligence</div>
+        <a className="brand" href="#Overview" title="Go to Overview" onClick={e => { e.preventDefault(); setTab('Overview'); window.scrollTo(0, 0) }}>PoE2 <span>Arbitrage</span> Intelligence</a>
         <nav>{TABS.map(t => <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>{t}</button>)}</nav>
         <div className="top-status">
           {s && <span className={`dot ${stale ? 'bad' : s.scanner?.last_error ? 'warn' : 'good'}`} />}

@@ -12,7 +12,7 @@ button.link { background: none; border: none; color: var(--blue); padding: 0; }
 input, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font: inherit; }
 .app { min-height: 100vh; display: flex; flex-direction: column; }
 .top { display: flex; align-items: center; gap: 18px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
-.brand { font-weight: 700; letter-spacing: .3px; white-space: nowrap; } .brand span { color: var(--accent); }
+.brand { font-weight: 700; letter-spacing: .3px; white-space: nowrap; color: var(--text); text-decoration: none; cursor: pointer; } .brand:hover { opacity: .85; } .brand span { color: var(--accent); }
 nav { display: flex; gap: 4px; flex-wrap: wrap; } nav button { border-color: transparent; background: none; }
 nav button.active { background: var(--panel2); border-color: var(--border); color: var(--accent); }
 .top-status { margin-left: auto; display: flex; align-items: center; gap: 10px; white-space: nowrap; }

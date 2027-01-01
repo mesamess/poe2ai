@@ -33,7 +33,7 @@ export function MobileApp({ onDesktop }: { onDesktop: () => void }) {
   return (
     <div className="m-app">
       <header className="m-top">
-        <div className="m-brand">PoE2 <span>Arbitrage</span></div>
+        <a className="m-brand" href="#" aria-label="Go to Home" onClick={e => { e.preventDefault(); setTab('home') }}>PoE2 <span>Arbitrage</span></a>
         <div className="m-top-status">
           <span className={`dot ${s?.snapshot?.stale ? 'bad' : 'good'}`} />
           {s ? <>data {hm(s.snapshot?.window_start)}–{hm(s.snapshot?.snapshot_time)} · 1 div = {fmt(s.ex_per_div, 0)} ex</> : 'loading…'}

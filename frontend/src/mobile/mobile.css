@@ -4,7 +4,7 @@
 
 .m-top { position: sticky; top: 0; z-index: 10; background: rgba(13,17,23,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border);
   padding: calc(8px + env(safe-area-inset-top)) 14px 8px; }
-.m-brand { font-weight: 700; font-size: 17px; } .m-brand span { color: var(--accent); }
+.m-brand { font-weight: 700; font-size: 17px; color: var(--text); text-decoration: none; display: inline-block; -webkit-tap-highlight-color: transparent; } .m-brand span { color: var(--accent); }
 .m-top-status { color: var(--muted); font-size: 12.5px; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
 .m-banner { margin: 10px 12px 0; padding: 8px 12px; border-radius: 10px; background: #2b2410; color: var(--accent); font-size: 13px; }
 .m-banner.bad { background: #2d1416; color: var(--bad); }
