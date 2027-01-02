@@ -129,6 +129,13 @@ icons["neon-08-cyan-halo"] = icon(
     neon_goblin(main=CYAN, mouth=PINK, bg="#060812"),
     top_hat(line=PINK, band=CYAN, fill="#060812", tilt=10, dx=-10))
 
+# 1 without a background (the installed site/PWA icon): goblin only, enlarged to fill the canvas.
+# The face keeps its dark fill so it stays readable on light browser tabs.
+icons["neon-01-noir-monocle-transparent"] = svg(
+    '<g filter="url(#ng)" transform="translate(256 256) scale(1.18) translate(-256 -266)">'
+    + neon_goblin() + monocle(GOLDN) + '</g>',
+    glow("ng", 6))
+
 for name, s in icons.items():
     with open(os.path.join(OUT, name + ".svg"), "w") as f:
         f.write(s)

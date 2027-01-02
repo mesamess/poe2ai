@@ -5,7 +5,7 @@
  * - page loads: network first, falling back to the last cached page when offline
  * - hashed build files (assets/*) and icons: cache first (their names change with every build)
  */
-const CACHE = 'poe2ai-shell-v2'
+const CACHE = 'poe2ai-shell-v3'
 const scope = new URL(self.registration.scope)
 
 self.addEventListener('install', e => {
