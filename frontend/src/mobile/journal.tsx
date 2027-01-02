@@ -6,7 +6,9 @@ import { useData } from '../useData'
 import { STATIC } from '../staticApi'
 import { ErrorBox, GoldIcon, Icon, Loading } from '../components/ui'
 import { BrowserStorageNote, LiveTimer, ProfitChart, exportLocalJournal } from '../pages/Journal'
-import { RouteChain, Section, Stat } from './parts'
+import { RouteChain, Section, Sheet, Stat, useSheet } from './parts'
+import { LevelBar, LevelLadder, band, divAmt } from '../components/Levels'
+import { levelFor } from '../levels'
 import { MMyRoutes } from './myroutes'
 
 const when = (iso?: string | null) => iso ? new Date(iso).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''
@@ -53,7 +55,7 @@ export function MJournal({ rev, logTrade, openOpp, epoch }: { rev: number; logTr
               sub={avg != null ? <>avg <b className={avg >= 0 ? 'good' : 'bad'}>{signed(avg)}</b> / trade</> : [s?.open ? `${s.open} in progress` : ''].join('')} />
             <Stat label="Gold spent" value={s?.has_gold_fees === false ? '—' : <span className="amt">{compact(s?.gold_spent ?? 0)}<GoldIcon size={24} /></span>}
               sub={goldAvg != null ? <>avg {compact(goldAvg)} · max {compact(goldMax ?? 0)}</> : 'from the CX fee list'} />
-            <Stat label="Actual vs expected" value={pct(s?.avg_vs_expected, 1)} sub="vs the model at your size" />
+            <MLevelStat profit={s?.realized_profit_div ?? 0} cur={cur} />
           </div>
           {finished.length > 0 && <div className="m-card m-journal-chart"><ProfitChart items={items} /></div>}
 
@@ -116,5 +118,26 @@ export function MOpenTrades({ rev, logTrade, openJournal }: { rev: number; logTr
       {open.map(t => <TradeCard key={t.id} t={t} cur={cur} onLog={logTrade}
         onPause={async () => { await api.post(`/api/trades/${t.id}/pause?paused=${!t.paused}`); trades.reload() }} />)}
     </Section>
+  )
+}
+
+/** Level from total realized profit; a tap opens the full 100-level ladder. */
+function MLevelStat({ profit, cur }: { profit: number; cur: CurrencyMap }) {
+  const sheet = useSheet<true>()
+  const L = levelFor(profit)
+  return (
+    <>
+      <button className="m-stat m-lvl" onClick={() => sheet.open(true)}>
+        <div className="m-stat-l">Level</div>
+        <div className="m-lvl-head"><span className={`lvl-badge b${band(L.level)}`}>{L.level}</span><span className="m-lvl-name">{L.name}</span></div>
+        <LevelBar progress={L.progress} />
+        <div className="m-stat-s">{L.next == null ? 'top level' : <span className="amt">{divAmt(L.toNext)}<Icon cur={cur} id="divine" size={13} /> to Lv {L.level + 1}</span>}</div>
+      </button>
+      {sheet.sheet && <Sheet title="Levels" onClose={sheet.close}>
+        <p className="muted">Your level grows with total realized profit, up to Level 100 at 100,000 Divine Orbs.
+          You are <b>Level {L.level} · {L.name}</b> with <span className="amt">{divAmt(profit)}<Icon cur={cur} id="divine" size={14} /></span>.</p>
+        <LevelLadder profit={profit} cur={cur} />
+      </Sheet>}
+    </>
   )
 }

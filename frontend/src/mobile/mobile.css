@@ -200,3 +200,10 @@ button.m-card { cursor: pointer; } button.m-card:active { background: var(--pane
 .m-brand.full .m-brand-short { opacity: 0; }
 .m-brand.full .m-brand-long { clip-path: inset(0 0 0 0); opacity: 1; }
 .m-brand .brand-by { color: var(--text); font-weight: 600; font-size: .85em; }
+/* Journal level stat */
+.m-stat.m-lvl { text-align: left; border: 0; cursor: pointer; display: block; width: 100%; }
+.m-lvl-head { display: flex; align-items: center; gap: 6px; margin-top: 3px; min-width: 0; }
+.m-lvl-name { font-weight: 700; color: var(--accent); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-lvl .lvl-bar { margin: 5px 0 1px; }
+.m-sheet .lvl-ladder li { padding: 6px 4px; }
+.m-sheet .lvl-ladder { max-height: calc(100dvh - 200px); }

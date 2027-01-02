@@ -207,3 +207,29 @@ nav button { white-space: nowrap; }
 .cb-nums > span { display: grid; gap: 2px; }
 .cb-nums small { color: var(--muted); font-size: 11px; text-transform: uppercase; }
 .my-routes { border-color: var(--accent); }
+
+/* Journal level: badge, name, progress bar, and the 100-level ladder */
+.lvl-badge { display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 5px; border-radius: 6px; font-weight: 700; font-size: 12px;
+  background: var(--panel2); color: var(--text); border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.lvl-badge.big { min-width: 40px; height: 34px; font-size: 18px; border-radius: 8px; }
+.lvl-badge.b1 { border-color: #6b7a52; } .lvl-badge.b2 { border-color: #4f8a5b; } .lvl-badge.b3 { border-color: #3f8a8a; }
+.lvl-badge.b4 { border-color: #4a6fb0; color: #b9cdf2; } .lvl-badge.b5 { border-color: #7a5bb5; color: #d4c3f2; }
+.lvl-badge.b6 { border-color: #a0529a; color: #f0c3ea; } .lvl-badge.b7 { border-color: #b5603f; color: #f4cdb9; }
+.lvl-badge.b8 { border-color: #c98f2e; color: #f2d79b; background: rgba(201,143,46,.12); }
+.lvl-badge.b9 { border-color: var(--accent); color: #1a1408; background: var(--accent); }
+.lvl-bar { height: 7px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--border); overflow: hidden; margin: 6px 0 2px; }
+.lvl-bar > div { height: 100%; background: linear-gradient(90deg, #a0781f, var(--accent)); border-radius: 4px; transition: width .4s ease; }
+.kpi.lvl-kpi { text-align: left; font: inherit; color: inherit; cursor: pointer; display: block; }
+.kpi.lvl-kpi:hover { border-color: var(--accent); }
+.kpis.journal-kpis > .kpi.lvl-kpi { flex: 1.3 1 240px; }
+.lvl-head { display: flex; align-items: center; gap: 10px; margin-top: 6px; min-width: 0; }
+.lvl-name { font-size: 20px; font-weight: 700; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.modal.lvl-modal { width: min(560px, 96vw); display: flex; flex-direction: column; overflow: hidden; }
+.lvl-ladder { list-style: none; margin: 10px 0 0; padding: 0 4px 0 0; display: flex; flex-direction: column; gap: 2px; position: relative; overflow-y: auto; max-height: 62vh; }
+.lvl-ladder li { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 6px; }
+.lvl-ladder li.me { background: rgba(212,168,67,.1); outline: 1px solid var(--accent); }
+.lvl-ladder li.ahead { opacity: .6; }
+.lvl-row-main { flex: 1; min-width: 0; }
+.lvl-row-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.lvl-row-top b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lvl-ladder .lvl-bar { height: 5px; margin: 3px 0 0; }

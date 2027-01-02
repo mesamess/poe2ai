@@ -6,6 +6,7 @@ import { STATIC } from '../staticApi'
 import { exportJournal, importJournal } from '../localJournal'
 import { loadRoutes } from '../myRoutes'
 import { MyRoutesCard } from '../components/MyRoutes'
+import { LevelKpi } from '../components/Levels'
 import { Amt, Card, CurName, ErrorBox, Gold, GoldIcon, Icon, Kpi, Ratio, RouteView } from '../components/ui'
 import { Plot } from '../components/Plot'
 
@@ -49,10 +50,7 @@ export function Journal({ rev, logTrade, openOpp, epoch }: { rev: number; logTra
             {goldAvg != null && <span title="Average gold per finished trade">avg <b className="amt">{compact(goldAvg)}<GoldIcon size={20} /></b>/ trade</span>}
             {goldMax != null && <span title="Most gold spent on a single trade so far (in-progress trades included)">max <b className="amt">{compact(goldMax)}<GoldIcon size={20} /></b>on one</span>}
             {goldAvg == null && <span>worked out from the Currency Exchange fee list</span>}</div>} />
-        <Kpi label="Actual vs expected" value={pct(s?.avg_vs_expected, 2)} sub="final amount vs the model at your size" />
-        <Kpi label="Cost per step" value={cal?.n_steps ? `${pct(cal.median_realized_cost, 2)} real` : '—'}
-          sub={cal?.n_steps ? `model assumed ${pct(cal.median_model_cost, 2)} · ${cal.verdict}` : 'log trades to calibrate the model'}
-          tone={cal?.verdict === 'model too optimistic' ? 'bad' : cal?.verdict === 'model about right' ? 'good' : undefined} />
+        <LevelKpi profit={s?.realized_profit_div ?? 0} cur={cur} />
       </div>
       {!STATIC && cal?.suggested_base_half_spread != null && (
         <div className="banner">Based on {cal.n_steps} logged steps, set <code>model.base_half_spread: {cal.suggested_base_half_spread}</code> in config.yaml
